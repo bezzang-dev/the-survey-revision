@@ -39,7 +39,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,7 +58,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 @TestInstance(Lifecycle.PER_CLASS)
 @AutoConfigureMockMvc
-@WithMockUser
 public class SurveyControllerTest extends BaseControllerTest {
 
     @Autowired
@@ -166,7 +164,7 @@ public class SurveyControllerTest extends BaseControllerTest {
         );
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        MvcResult createdSurvey = mockCreateSurvey(surveyRequestDto);
+        MvcResult createdSurvey = mockCreateSurvey(surveyRequestDto, authentication);
         mockSurvey = new JSONObject(createdSurvey.getResponse().getContentAsString());
 
     }
@@ -177,7 +175,7 @@ public class SurveyControllerTest extends BaseControllerTest {
         Long surveyId = mockSurvey.getLong("surveyId");
 
         // when
-        MvcResult result = mockMvc.perform(get("/surveys/" + surveyId))
+        MvcResult result = mockMvc.perform(get("/surveys/" + surveyId).with(authentication(authentication)))
                 .andExpect(status().isOk()).andReturn();
         JSONObject content = new JSONObject(result.getResponse().getContentAsString());
 
@@ -305,6 +303,7 @@ public class SurveyControllerTest extends BaseControllerTest {
 
         // when
         MvcResult result = mockMvc.perform(patch("/surveys")
+                        .with(authentication(authentication))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(surveyUpdateRequestDto)))
                 .andExpect(status().isOk())
@@ -382,7 +381,7 @@ public class SurveyControllerTest extends BaseControllerTest {
                 .questions(List.of(questionRequestDto))
                 .build();
 
-        MvcResult createdSurvey = mockCreateSurvey(surveyRequestDto);
+        MvcResult createdSurvey = mockCreateSurvey(surveyRequestDto, authentication);
         mockSurvey = new JSONObject(createdSurvey.getResponse().getContentAsString());
 
         Long surveyId = mockSurvey.getLong("surveyId");
@@ -390,7 +389,7 @@ public class SurveyControllerTest extends BaseControllerTest {
         Long userId = userRepository.findByName(authentication.getName()).orElseThrow().getUserId();
 
         // when
-        mockMvc.perform(delete("/surveys/" + surveyId)).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/surveys/" + surveyId).with(authentication(authentication))).andExpect(status().isNoContent());
 
         // then
         assertThat(authentication.isAuthenticated()).isTrue();

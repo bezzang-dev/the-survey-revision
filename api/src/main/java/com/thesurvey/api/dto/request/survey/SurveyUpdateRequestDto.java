@@ -33,12 +33,12 @@ public class SurveyUpdateRequestDto {
     private String description;
 
     @Schema(example = "2030-12-01T00:00:00", description = "설문조사 시작일은 요청시각 기준 5초 이전은 불가능합니다.")
-    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm[:ss]")
     private LocalDateTime startedDate;
 
     @Future
     @Schema(example = "2030-12-12T00:00:00", description = "설문조사 종료일은 설문조사 시작일보다 빠를 수 없습니다.")
-    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm[:ss]")
     private LocalDateTime endedDate;
 
     @Valid
