@@ -39,6 +39,11 @@ public class GlobalAPIExceptionHandler {
         return ResponseEntity.badRequest().body(error.getMessage());
     }
 
+    @ExceptionHandler(ConflictExceptionMapper.class)
+    public ResponseEntity<String> handleConflictException(ConflictExceptionMapper error) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error.getMessage());
+    }
+
     /**
      * handles the exception thrown by hibernate at jpa layer. thrown when a validation constraint
      * specified on a field or method parameter fails such as @NotNull, @Size, and @Pattern.

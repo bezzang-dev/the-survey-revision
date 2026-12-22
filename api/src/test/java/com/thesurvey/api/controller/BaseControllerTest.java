@@ -7,11 +7,13 @@ import com.thesurvey.api.dto.request.user.UserRegisterRequestDto;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -40,12 +42,13 @@ public abstract class BaseControllerTest {
             .content(objectMapper.writeValueAsString(loginRequestDto)));
 
         return isSuccess ? resultActions.andExpect(status().isOk()).andReturn()
-            : resultActions.andExpect(status().isBadRequest()).andReturn();
+            : resultActions.andExpect(status().isUnauthorized()).andReturn();
     }
 
-    protected MvcResult mockCreateSurvey(SurveyRequestDto surveyRequestDto)
+    protected MvcResult mockCreateSurvey(SurveyRequestDto surveyRequestDto, Authentication author)
         throws Exception {
         ResultActions resultActions = mockMvc.perform(MockMvcRequestBuilders.post("/surveys")
+            .with(authentication(author))
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(surveyRequestDto)));
 

@@ -7,6 +7,7 @@ import com.thesurvey.api.dto.request.user.UserRegisterRequestDto;
 import com.thesurvey.api.dto.response.user.UserResponseDto;
 import com.thesurvey.api.exception.ErrorMessage;
 import com.thesurvey.api.exception.mapper.BadRequestExceptionMapper;
+import com.thesurvey.api.exception.mapper.ConflictExceptionMapper;
 import com.thesurvey.api.exception.mapper.UnauthorizedRequestExceptionMapper;
 import com.thesurvey.api.repository.PointHistoryRepository;
 import com.thesurvey.api.repository.UserRepository;
@@ -55,9 +56,15 @@ public class AuthenticationService {
 
     @Transactional
     public UserResponseDto register(UserRegisterRequestDto userRegisterRequestDto) {
-        log.info("Registering new user with email: {}", userRegisterRequestDto.getEmail());
+        User newUser = userMapper.toUser(userRegisterRequestDto);
+        if (userRepository.existsByEmail(newUser.getEmail())) {
+            throw new ConflictExceptionMapper(ErrorMessage.EMAIL_ALREADY_EXISTS);
+        }
+        if (userRepository.existsByName(newUser.getName())) {
+            throw new ConflictExceptionMapper(ErrorMessage.NAME_ALREADY_EXISTS);
+        }
 
-        User user = userRepository.save(userMapper.toUser(userRegisterRequestDto));
+        User user = userRepository.save(newUser);
         log.info("User registered with ID: {}", user.getUserId());
 
         pointHistoryRepository.save(

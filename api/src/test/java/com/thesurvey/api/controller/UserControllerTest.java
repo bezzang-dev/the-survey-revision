@@ -33,7 +33,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,7 +50,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 @AutoConfigureMockMvc
 @TestInstance(Lifecycle.PER_CLASS)
-@WithMockUser
 public class UserControllerTest extends BaseControllerTest {
 
     @Autowired
@@ -153,7 +151,7 @@ public class UserControllerTest extends BaseControllerTest {
             .certificationTypes(List.of(CertificationType.GOOGLE))
             .questions(List.of(questionRequestDto))
             .build();
-        mockCreateSurvey(surveyRequestDto);
+        mockCreateSurvey(surveyRequestDto, authentication);
 
         // when
         MvcResult result = mockMvc.perform(get("/users/surveys")
@@ -194,7 +192,7 @@ public class UserControllerTest extends BaseControllerTest {
             .questions(List.of(questionRequestDto))
             .build();
 
-        MvcResult createdSurvey = mockCreateSurvey(surveyRequestDto);
+        MvcResult createdSurvey = mockCreateSurvey(surveyRequestDto, authentication);
         JSONObject createdSurveyContent = new JSONObject(
             createdSurvey.getResponse().getContentAsString());
 
@@ -318,6 +316,7 @@ public class UserControllerTest extends BaseControllerTest {
 
         // when
         MvcResult result = mockMvc.perform(patch("/users/profile")
+                .with(authentication(authentication))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(userUpdateRequestDto)))
             .andExpect(status().isOk())
@@ -338,7 +337,7 @@ public class UserControllerTest extends BaseControllerTest {
         Long userId = userRepository.findByName(authentication.getName()).orElseThrow().getUserId();
 
         // when
-        mockMvc.perform(delete("/users")).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/users").with(authentication(authentication))).andExpect(status().isNoContent());
 
         // then
         assertThat(authentication.isAuthenticated()).isTrue();

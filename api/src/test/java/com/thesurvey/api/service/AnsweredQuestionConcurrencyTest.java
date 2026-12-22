@@ -138,7 +138,9 @@ public class AnsweredQuestionConcurrencyTest extends BaseControllerTest {
                 .build();
         mockLogin(userLoginRequestDto, true);
 
-        MvcResult createdSurvey = mockCreateSurvey(surveyRequestDto);
+        MvcResult createdSurvey = mockCreateSurvey(surveyRequestDto,
+                authenticationService.authenticate(new UsernamePasswordAuthenticationToken(
+                        userLoginRequestDto.getEmail(), userLoginRequestDto.getPassword())));
         mockSurvey = new JSONObject(createdSurvey.getResponse().getContentAsString());
     }
 
