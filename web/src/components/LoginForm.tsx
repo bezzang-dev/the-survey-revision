@@ -112,8 +112,8 @@ export default function LoginForm({ theme }: LoginFormProps) {
     return true;
   };
 
-  const handleLogin = async (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
+  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
 
     if (!checkLoginInput()) {
       return;
@@ -130,11 +130,13 @@ export default function LoginForm({ theme }: LoginFormProps) {
         }
       })
       .catch((error) => {
-        if (error?.response?.status === 404) {
-          setAlertTitle('로그인 오류');
+        setAlertTitle('로그인 오류');
+        if (error?.response?.status === 401) {
           setAlertText('아이디 또는 비밀번호를 확인해주세요.');
-          setShowAlertModal(true);
+        } else {
+          setAlertText('서버에 연결할 수 없어요. 잠시 후 다시 시도해주세요.');
         }
+        setShowAlertModal(true);
       });
   };
 
@@ -142,13 +144,9 @@ export default function LoginForm({ theme }: LoginFormProps) {
     setShowAlertModal(false);
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-  };
-
   return (
     <LoginContainer theme={theme}>
-      <Form onSubmit={handleSubmit}>
+      <Form onSubmit={handleLogin} noValidate>
         <LoginTitle theme={theme}>로그인</LoginTitle>
         <FontText theme={theme}>이메일</FontText>
         <Input
@@ -168,7 +166,7 @@ export default function LoginForm({ theme }: LoginFormProps) {
           theme={theme}
           placeholder="비밀번호를 입력하세요."
         />
-        <Button type="button" onClick={handleLogin} theme={theme}>
+        <Button type="submit" theme={theme}>
           로그인
         </Button>
         {showAlertModal && (

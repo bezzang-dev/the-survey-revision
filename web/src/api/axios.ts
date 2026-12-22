@@ -1,11 +1,8 @@
 import axios, { AxiosError, AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 
 const instance: AxiosInstance = axios.create({
-  // FIXME: 원활한 thesurvey.kr 사용을 위한 Base url 변경,
-  // FIXME: 구현 및 테스트시 BaseUrl을 변경하여 사용할 것.
-  baseURL: 'https://api.thesurvey.kr/v1',
-  // baseURL: 'http://localhost:8080/v1',
-  // timeout: 15000,
+  // 배포할 때는 빌드 시점에 REACT_APP_API_BASE_URL을 지정합니다. (sample.env 참고)
+  baseURL: process.env.REACT_APP_API_BASE_URL || 'http://localhost:8080/v1',
   withCredentials: true,
 });
 

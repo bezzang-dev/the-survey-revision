@@ -1,5 +1,6 @@
 import React, { useState, useReducer } from 'react';
 
+import { isAxiosError } from 'axios';
 import { useNavigate } from 'react-router-dom';
 import styled, { DefaultTheme } from 'styled-components';
 
@@ -9,7 +10,13 @@ import { formReducer } from '../reducers/form';
 import { RegisterFormState } from '../types/registerForm';
 import { UserRegisterRequest } from '../types/request/Authentication';
 import { UserResponse } from '../types/response/User';
-import { isEmptyString, validateEmail, validatePassword, validatePhoneNumber } from '../utils/validate';
+import {
+  PASSWORD_RULE,
+  isEmptyString,
+  validateEmail,
+  validatePassword,
+  validatePhoneNumber,
+} from '../utils/validate';
 import InputContainer from './InputContainer';
 import AlertModal from './Modal/AlertModal';
 
@@ -178,7 +185,7 @@ export default function RegisterForm({ theme }: RegisterFormProps) {
     }
 
     if (!validatePassword(password)) {
-      setTextAlert('비밀번호를 다시 확인해주세요.');
+      setTextAlert(`비밀번호는 ${PASSWORD_RULE}`);
       setIsAlertModal(true);
       return false;
     }
@@ -211,8 +218,6 @@ export default function RegisterForm({ theme }: RegisterFormProps) {
     }
 
     if (!checkPassword(state.password, state.confirmPassword)) {
-      setTextAlert('비밀번호를 확인해주세요.');
-      setIsAlertModal(true);
       return false;
     }
 
@@ -284,9 +289,17 @@ export default function RegisterForm({ theme }: RegisterFormProps) {
       if (isRegistered) {
         navigate('../login', { replace: true });
       }
-    } catch (_error) {
+    } catch (error) {
+      const response = isAxiosError(error) ? error.response : undefined;
       setTitleAlert('회원가입 오류');
-      setTextAlert('회원가입에 실패했어요. 잠시 후 다시 시도해주세요.');
+      if (response?.status === 409 && typeof response.data === 'string') {
+        // 이메일, 이름 중 무엇이 중복인지 서버가 알려준다.
+        setTextAlert(response.data);
+      } else if (response?.status === 400) {
+        setTextAlert('입력한 내용을 다시 확인해주세요.');
+      } else {
+        setTextAlert('회원가입에 실패했어요. 잠시 후 다시 시도해주세요.');
+      }
       setIsAlertModal(true);
     }
   };
@@ -312,7 +325,7 @@ export default function RegisterForm({ theme }: RegisterFormProps) {
           buttonOptions={{
             theme: theme,
             title: '인증요청',
-            type: 'submit',
+            type: 'button',
             onClick: () => sendEmailAuthentication(state.email),
           }}
         />
@@ -324,7 +337,7 @@ export default function RegisterForm({ theme }: RegisterFormProps) {
             name: 'password',
             value: state.password,
             onChange: handleInputChange,
-            placeholder: '비밀번호를 입력해주세요.',
+            placeholder: '대·소문자, 숫자, 특수문자 포함 8~25자',
           }}
         />
         <InputContainer
@@ -340,7 +353,7 @@ export default function RegisterForm({ theme }: RegisterFormProps) {
           buttonOptions={{
             title: '비밀번호 확인',
             theme: theme,
-            type: 'submit',
+            type: 'button',
             onClick: () => checkPassword(state.password, state.confirmPassword),
           }}
         />
@@ -383,7 +396,7 @@ export default function RegisterForm({ theme }: RegisterFormProps) {
           buttonOptions={{
             theme: theme,
             title: '인증요청',
-            type: 'submit',
+            type: 'button',
             onClick: sendAuthenticationNumber,
           }}
         />
@@ -402,7 +415,7 @@ export default function RegisterForm({ theme }: RegisterFormProps) {
           buttonOptions={{
             theme: theme,
             title: '인증하기',
-            type: 'submit',
+            type: 'button',
             onClick: authenticatePhoneNumber,
           }}
         />

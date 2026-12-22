@@ -169,6 +169,8 @@ export default function AuthListPage() {
       image: <NaverImage />,
       title: '네이버',
       checkAuth: surveyAuthState.naver,
+      // 연동을 다시 만들 때까지 새 인증을 받지 않는다.
+      isUnavailable: true,
     },
     {
       number: 3,
@@ -218,18 +220,24 @@ export default function AuthListPage() {
             </MypageText>
             <AuthInformationText theme={theme}> &gt; 인증정보 목록</AuthInformationText>
           </AuthListTitle>
-          {surveyAuthList.map(({ number, image, title, checkAuth }) => (
-            <ContainerBox key={number} theme={theme} onClick={() => handleClick(title)} disabled={checkAuth}>
-              {image}
-              <TextType
-                theme={theme}
-                style={!checkAuth ? { color: theme.colors.default } : { color: theme.colors.btnhover }}
-              >
-                {title} {!checkAuth ? '본인인증 바로가기 ' : '본인인증 완료'}
-              </TextType>
-              {!checkAuth ? <ArrowImage /> : <CheckImage />}
-            </ContainerBox>
-          ))}
+          {surveyAuthList.map(({ number, image, title, checkAuth, isUnavailable }) => {
+            const isDisabled = checkAuth || isUnavailable;
+            const pendingText = isUnavailable ? '본인인증 준비 중' : '본인인증 바로가기 ';
+
+            return (
+              <ContainerBox key={number} theme={theme} onClick={() => handleClick(title)} disabled={isDisabled}>
+                {image}
+                <TextType
+                  theme={theme}
+                  style={!isDisabled ? { color: theme.colors.default } : { color: theme.colors.btnhover }}
+                >
+                  {title} {!checkAuth ? pendingText : '본인인증 완료'}
+                </TextType>
+                {checkAuth && <CheckImage />}
+                {!isDisabled && <ArrowImage />}
+              </ContainerBox>
+            );
+          })}
         </Form>
       </AuthListContainer>
     </Container>
