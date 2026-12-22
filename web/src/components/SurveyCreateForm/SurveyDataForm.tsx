@@ -2,7 +2,7 @@ import React from 'react';
 
 import styled, { DefaultTheme } from 'styled-components';
 
-import { SurveyCreateRequest } from '../../types/request/Survey';
+import { CertificationType, SurveyCreateRequest } from '../../types/request/Survey';
 import { NumberUtils } from '../../utils/NumberUtils';
 import { PlusImage } from '../Button/ImageButtons';
 import Certification from '../Certification';
@@ -126,6 +126,9 @@ const CheckBox = styled.input.attrs({ type: 'checkbox' })`
   }
 `;
 
+// 네이버 인증은 지금 받을 수 없으므로, 필수로 고르면 아무도 응답할 수 없는 설문이 된다.
+const SELECTABLE_CERTIFICATIONS = NumberUtils.range(1, 7).filter((index) => index !== CertificationType.NAVER);
+
 interface SurveyDataFormProps {
   surveyData: SurveyCreateRequest;
   handleChangeSurveyData: (event: React.ChangeEvent<HTMLInputElement>) => void;
@@ -169,7 +172,7 @@ export default function SurveyDataForm({
           />
         </SelectedCertificationsContainer>
         <List>
-          {NumberUtils.range(1, 7).map((index: number) => {
+          {SELECTABLE_CERTIFICATIONS.map((index: number) => {
             return (
               <ListItem key={index}>
                 <CertificationLabel htmlFor={`certification${index}`} theme={theme}>

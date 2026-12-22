@@ -1,9 +1,12 @@
 import React, { useRef } from 'react';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import styled, { DefaultTheme } from 'styled-components';
 
+import axios from '../../api/axios';
+import { requests } from '../../api/request';
 import { useOnClickOutside } from '../../hooks/useOnClickOutside';
 import { setLoggedIn, setSubPageOpen } from '../../types/header';
 import { clearUserInformation, updateUserInformation } from '../../utils/UserUtils';
@@ -53,8 +56,15 @@ interface HeaderProps {
 export default function Header({ theme }: HeaderProps) {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
 
-  const logoutClick = () => {
+  const logoutClick = async () => {
+    try {
+      await axios.get(requests.logout);
+    } catch {
+      // 서버에 연결할 수 없어도 이 브라우저에 남은 사용자 정보는 지운다.
+    }
+    queryClient.clear();
     dispatch(setLoggedIn(false));
     dispatch(setSubPageOpen(false));
     clearUserInformation(dispatch);
