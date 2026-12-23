@@ -10,35 +10,22 @@ import com.thesurvey.api.dto.response.survey.SurveyListPageDto;
 import com.thesurvey.api.dto.response.survey.SurveyPageDto;
 import com.thesurvey.api.dto.response.survey.SurveyResponseDto;
 import com.thesurvey.api.dto.response.user.UserSurveyResultDto;
-import com.thesurvey.api.repository.SurveyRepository;
 import com.thesurvey.api.service.QuestionService;
-import com.thesurvey.api.service.converter.CertificationTypeConverter;
 import com.thesurvey.api.util.PointUtil;
 import com.thesurvey.api.util.StringUtil;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Component
 public class SurveyMapper {
 
-    private final SurveyRepository surveyRepository;
-
     private final QuestionService questionService;
 
-    private final CertificationTypeConverter certificationTypeConverter;
-
-    private final PointUtil pointUtil;
-
-
-    public SurveyMapper(SurveyRepository surveyRepository, QuestionService questionService,
-        CertificationTypeConverter certificationTypeConverter, PointUtil pointUtil) {
-        this.surveyRepository = surveyRepository;
+    public SurveyMapper(QuestionService questionService) {
         this.questionService = questionService;
-        this.certificationTypeConverter = certificationTypeConverter;
-        this.pointUtil = pointUtil;
     }
 
     public SurveyResponseDto toSurveyResponseDto(Survey survey, Long authorId) {
@@ -55,7 +42,7 @@ public class SurveyMapper {
             .endedDate(survey.getEndedDate())
             .createdDate(survey.getCreatedDate())
             .modifiedDate(survey.getModifiedDate())
-            .certificationTypes(getConvertedCertificationTypes(survey.getSurveyId(), survey.getAuthorId()))
+            .certificationTypes(getCertificationTypes(survey))
             .questions(questionBankResponseDtoList)
             .rewardPoints(maxRewardPoints)
             .build();
@@ -69,6 +56,7 @@ public class SurveyMapper {
             .description(StringUtil.trim(surveyRequestDto.getDescription().trim()))
             .startedDate(surveyRequestDto.getStartedDate())
             .endedDate(surveyRequestDto.getEndedDate())
+            .certificationTypes(surveyRequestDto.getCertificationTypes())
             .build();
     }
 
@@ -83,7 +71,7 @@ public class SurveyMapper {
             .startedDate(survey.getStartedDate())
             .createdDate(survey.getCreatedDate())
             .endedDate(survey.getEndedDate())
-            .certificationTypes(getConvertedCertificationTypes(survey.getSurveyId(), survey.getAuthorId()))
+            .certificationTypes(getCertificationTypes(survey))
             .modifiedDate(survey.getModifiedDate())
             .rewardPoints(maxRewardPoints)
             .build();
@@ -107,14 +95,8 @@ public class SurveyMapper {
             .build();
     }
 
-    private List<CertificationType> getConvertedCertificationTypes(Long surveyId, Long authorId) {
-        List<Integer> certificationTypes =
-            surveyRepository.findCertificationTypeBySurveyIdAndAuthorId(surveyId, authorId);
-        if (certificationTypes.contains(CertificationType.NONE.getCertificationTypeId())) {
-            return new ArrayList<>();
-        }
-        return certificationTypeConverter.toCertificationTypeList(
-            certificationTypes);
+    private List<CertificationType> getCertificationTypes(Survey survey) {
+        return survey.getCertificationTypes().stream().sorted().collect(Collectors.toList());
     }
 
 }

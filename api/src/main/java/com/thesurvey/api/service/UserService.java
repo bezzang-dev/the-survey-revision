@@ -5,12 +5,14 @@ import com.thesurvey.api.dto.response.user.UserResponseDto;
 import com.thesurvey.api.dto.request.user.UserUpdateRequestDto;
 import com.thesurvey.api.exception.ErrorMessage;
 import com.thesurvey.api.exception.mapper.NotFoundExceptionMapper;
+import com.thesurvey.api.repository.AnsweredQuestionRepository;
 import com.thesurvey.api.repository.UserRepository;
 import com.thesurvey.api.service.mapper.UserMapper;
 import com.thesurvey.api.util.StringUtil;
 import com.thesurvey.api.util.UserUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,8 @@ public class UserService {
     private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final UserUtil userUtil;
+    private final SurveyService surveyService;
+    private final AnsweredQuestionRepository answeredQuestionRepository;
 
     @Transactional(readOnly = true)
     public UserResponseDto getUserByName(String name) {
@@ -76,11 +80,21 @@ public class UserService {
         return userMapper.toUserResponseDto(updatedUser);
     }
 
+    /**
+     * The user's own surveys are closed, and answers given to other surveys stay without a name.
+     */
     @Transactional
+    @CacheEvict(value = {"surveyListCache", "surveyCache"}, allEntries = true)
     public void deleteUser(Authentication authentication) {
-        User user = userUtil.getUserFromAuthentication(authentication);
-        log.info("Deleting user: {}", user.getEmail());
+        String name = authentication.getName();
+        // Wait for answers or surveys being submitted by the same user.
+        User user = userRepository.findByUserIdForUpdate(userUtil.getUserIdFromAuthentication(authentication))
+                .orElseThrow(() -> new NotFoundExceptionMapper(ErrorMessage.USER_NAME_NOT_FOUND, name));
+        Long userId = user.getUserId();
+        log.info("Deleting user ID: {}", userId);
+        surveyService.closeSurveysOfAuthor(userId);
+        answeredQuestionRepository.anonymizeByUserId(userId);
         userRepository.delete(user);
-        log.info("User deleted: {}", user.getEmail());
+        log.info("Deleted user ID: {}", userId);
     }
 }

@@ -3,7 +3,6 @@ import React from 'react';
 import styled, { DefaultTheme } from 'styled-components';
 
 import { CertificationType, SurveyCreateRequest } from '../../types/request/Survey';
-import { NumberUtils } from '../../utils/NumberUtils';
 import { PlusImage } from '../Button/ImageButtons';
 import Certification from '../Certification';
 import CertificationIconList from '../CertificationIconList';
@@ -126,8 +125,8 @@ const CheckBox = styled.input.attrs({ type: 'checkbox' })`
   }
 `;
 
-// 네이버 인증은 지금 받을 수 없으므로, 필수로 고르면 아무도 응답할 수 없는 설문이 된다.
-const SELECTABLE_CERTIFICATIONS = NumberUtils.range(1, 7).filter((index) => index !== CertificationType.NAVER);
+// 지금은 새 인증을 받을 수 없으므로, 필수로 고르면 아무도 응답할 수 없는 설문이 된다.
+const SELECTABLE_CERTIFICATIONS: CertificationType[] = [];
 
 interface SurveyDataFormProps {
   surveyData: SurveyCreateRequest;
@@ -163,7 +162,7 @@ export default function SurveyDataForm({
 
       <SurveyCertificationsContainer theme={theme}>
         <SelectedCertificationsContainer theme={theme}>
-          <GuideLabel theme={theme}>필수 인증 : </GuideLabel>
+          <GuideLabel theme={theme}>필수 인증 (준비 중) : </GuideLabel>
           <CertificationIconList
             width="65%"
             minWidth="100px"
@@ -172,7 +171,7 @@ export default function SurveyDataForm({
           />
         </SelectedCertificationsContainer>
         <List>
-          {SELECTABLE_CERTIFICATIONS.map((index: number) => {
+          {SELECTABLE_CERTIFICATIONS.map((index) => {
             return (
               <ListItem key={index}>
                 <CertificationLabel htmlFor={`certification${index}`} theme={theme}>

@@ -17,9 +17,9 @@ export const responseErrorHandle = (error: AxiosError): string[] => {
       break;
     case 401:
       if (labelText === '설문조사에 필요한 인증을 하지 않았습니다.') {
-        labelText = '설문조사에 필요한 인증을 완료 해주세요.';
-        buttonText = '인증 하러 가기';
-        navigateRoute = '/mypage/auth-list';
+        labelText = '본인인증이 필요한 설문이에요. 본인인증은 아직 준비 중이에요.';
+        buttonText = '설문 리스트로 돌아가기';
+        navigateRoute = '/survey';
       } else if (labelText === '권한이 없습니다.') {
         labelText = '로그인이 만료 되었어요.';
         buttonText = '로그인 하러 가기';

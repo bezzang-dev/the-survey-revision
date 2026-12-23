@@ -2,6 +2,7 @@ import React from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { AxiosError } from 'axios';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { AnyAction } from 'redux';
@@ -11,6 +12,7 @@ import axios from '../api/axios';
 import { requests } from '../api/request';
 import { store } from '../reducers/store';
 import { setLoggedIn, setSubPageOpen } from '../types/header';
+import { responseErrorHandle } from '../utils/responseErrorHandle';
 import { validatePassword } from '../utils/validate';
 
 const dispatch = (action: AnyAction) => act(() => (store.dispatch as (value: AnyAction) => void)(action));
@@ -87,12 +89,34 @@ describe('[Core Flow Test]', () => {
     expect(await screen.findByText('이미 사용 중인 이메일입니다.')).toBeInTheDocument();
   });
 
-  it('does not offer Naver certification', () => {
+  it('does not offer certifications the server cannot verify', () => {
     dispatch(setLoggedIn(true));
     renderApp('/mypage/auth-list');
 
-    expect(screen.getByRole('button', { name: /네이버 본인인증 준비 중/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /카카오 본인인증 바로가기/ })).toBeEnabled();
+    const certifications = screen.getAllByRole('button', { name: /본인인증/ });
+    expect(certifications).toHaveLength(6);
+    certifications.forEach((button) => {
+      expect(button).toHaveTextContent('본인인증 준비 중');
+      expect(button).toBeDisabled();
+    });
+  });
+
+  it('does not let a new survey require a certification nobody can get', () => {
+    dispatch(setLoggedIn(true));
+    const { container } = renderApp('/survey/form');
+
+    expect(screen.getByText('필수 인증 (준비 중) :')).toBeInTheDocument();
+    expect(container.querySelector('input[id^="certification"]')).toBeNull();
+  });
+
+  it('explains that a survey needs a certification that is not available yet', () => {
+    const error = httpError(401, '설문조사에 필요한 인증을 하지 않았습니다.') as unknown as AxiosError;
+
+    expect(responseErrorHandle(error)).toEqual([
+      '본인인증이 필요한 설문이에요. 본인인증은 아직 준비 중이에요.',
+      '설문 리스트로 돌아가기',
+      '/survey',
+    ]);
   });
 
   /** Same cases as the rule in `UserRegisterRequestDto` of the API server. */

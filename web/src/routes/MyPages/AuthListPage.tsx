@@ -151,6 +151,9 @@ const TextType = styled.span`
   text-overflow: ellipsis;
 `;
 
+// 서버가 실제로 확인할 수 있는 인증만 넣는다. 지금은 연동된 곳이 없어 새 인증을 모두 거절한다.
+const AVAILABLE_CERTIFICATIONS: string[] = [];
+
 export default function AuthListPage() {
   const [theme, toggleTheme] = useTheme();
   const navigate = useNavigate();
@@ -169,8 +172,6 @@ export default function AuthListPage() {
       image: <NaverImage />,
       title: '네이버',
       checkAuth: surveyAuthState.naver,
-      // 연동을 다시 만들 때까지 새 인증을 받지 않는다.
-      isUnavailable: true,
     },
     {
       number: 3,
@@ -220,7 +221,8 @@ export default function AuthListPage() {
             </MypageText>
             <AuthInformationText theme={theme}> &gt; 인증정보 목록</AuthInformationText>
           </AuthListTitle>
-          {surveyAuthList.map(({ number, image, title, checkAuth, isUnavailable }) => {
+          {surveyAuthList.map(({ number, image, title, checkAuth }) => {
+            const isUnavailable = !AVAILABLE_CERTIFICATIONS.includes(title);
             const isDisabled = checkAuth || isUnavailable;
             const pendingText = isUnavailable ? '본인인증 준비 중' : '본인인증 바로가기 ';
 
