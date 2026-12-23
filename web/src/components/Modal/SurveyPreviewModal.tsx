@@ -6,7 +6,6 @@ import styled, { DefaultTheme } from 'styled-components';
 import { useOnClickOutside } from '../../hooks/useOnClickOutside';
 import { SurveyAbstractResponse } from '../../types/response/Survey';
 import { dateFormatUpToMinute, getDDay, getTimeRemaining } from '../../utils/dateFormat';
-import { validateStartDate } from '../../utils/validate';
 import { DeleteImage } from '../Button/ImageButtons';
 import RectangleButton from '../Button/RectangleButton';
 import CertificationIconList from '../CertificationIconList';
@@ -120,12 +119,12 @@ interface ModalProps {
 }
 
 export default function SurveyPreviewModal({ surveyItem, setPreviewModalOpen, theme }: ModalProps) {
-  const date = new Date();
   const remainDate = useMemo(() => getDDay(surveyItem.endedDate), [surveyItem.endedDate]);
   const navigate = useNavigate();
   const modalRef = useRef<HTMLDivElement>(null);
-  const [isSurveyStart, setIsSurveyStart] = useState<boolean>(true);
-  const [buttonText, setButtonText] = useState('설문 조사 참여하기');
+  const startTime = new Date(surveyItem.startedDate).getTime();
+  const [now, setNow] = useState<number>(Date.now);
+  const isSurveyStart = now >= startTime;
 
   useOnClickOutside({
     ref: modalRef,
@@ -134,47 +133,25 @@ export default function SurveyPreviewModal({ surveyItem, setPreviewModalOpen, th
     },
   });
 
-  const updateButtonText = () => {
+  // TODO: 본인이 만든 설문이면 수정 페이지로 이동 시켜주기
+  useEffect(() => {
     if (isSurveyStart) {
-      setButtonText('설문 조사 참여하기');
-    } else {
-      const { days, hours, minutes, seconds } = getTimeRemaining(surveyItem.startedDate.toString());
-
-      if (days === 0 && hours === 0 && minutes === 0 && seconds === 0) {
-        setIsSurveyStart(true);
-        setButtonText('설문 조사 참여하기');
-      } else {
-        setButtonText(
-          `${days > 0 ? `${days}일 ` : ''}${hours > 0 ? `${hours}시 ` : ''}${minutes > 0 ? `${minutes}분 ` : ''}${
-            seconds > 0 ? `${seconds}초 ` : ''
-          }이후 참여가능`
-        );
-      }
+      return undefined;
     }
+    // 다른 탭에 있으면 1초보다 늦게 실행될 수 있어 남은 시간을 세지 않고 매번 현재 시각과 비교한다.
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isSurveyStart]);
+
+  const getButtonText = () => {
+    if (isSurveyStart) {
+      return '설문 조사 참여하기';
+    }
+    const { days, hours, minutes, seconds } = getTimeRemaining(startTime - now);
+    return `${days > 0 ? `${days}일 ` : ''}${hours > 0 ? `${hours}시 ` : ''}${minutes > 0 ? `${minutes}분 ` : ''}${
+      seconds > 0 ? `${seconds}초 ` : ''
+    }이후 참여가능`;
   };
-
-  useEffect(() => {
-    // Check survey is start
-    if (validateStartDate(new Date(surveyItem.startedDate), date)) {
-      setIsSurveyStart(false);
-    }
-    // TODO: 본인이 만든 설문이면 수정 페이지로 이동 시켜주기
-  }, [surveyItem.surveyId]);
-
-  useEffect(() => {
-    let timer: number;
-    const update = () => {
-      updateButtonText();
-      if (!isSurveyStart) {
-        timer = window.setTimeout(update, 1000);
-      }
-    };
-    update();
-
-    return () => {
-      if (timer) window.clearTimeout(timer);
-    };
-  }, [surveyItem.startedDate, isSurveyStart]);
 
   return (
     <Container>
@@ -211,7 +188,7 @@ export default function SurveyPreviewModal({ surveyItem, setPreviewModalOpen, th
             textColor="white"
             backgroundColor={theme.colors.primary}
             hoverColor={theme.colors.prhover}
-            text={buttonText}
+            text={getButtonText()}
             theme={theme}
             handleClick={() => navigate(`/survey/${surveyItem.surveyId}`)}
             width="50%"

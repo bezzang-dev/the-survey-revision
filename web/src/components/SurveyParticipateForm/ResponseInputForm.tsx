@@ -4,6 +4,7 @@ import styled, { DefaultTheme } from 'styled-components';
 
 import { QuestionType } from '../../types/request';
 import { QuestionOptionResponse } from '../../types/response/QuestionOption';
+import { LONG_ANSWER_MIN_LENGTH } from '../../utils/validate';
 import OptionList from './OptionList';
 
 const TextArea = styled.textarea`
@@ -25,6 +26,12 @@ const LongAnswer = styled(TextArea)`
   width: 70%;
   height: 70px;
   font-size: 15px;
+`;
+
+const LengthHint = styled.span`
+  margin-bottom: 5px;
+  font-size: 13px;
+  color: ${(props) => props.theme.colors.text};
 `;
 
 const TextInput = styled.input`
@@ -53,6 +60,8 @@ interface ResponseInputFormProps {
   questionType: QuestionType;
   options: Array<QuestionOptionResponse> | null;
   questionBankId: number;
+  /** Length of the long answer without surrounding whitespace. */
+  answerLength: number;
   handleInputChange: (arg1: React.ChangeEvent<HTMLTextAreaElement> | React.ChangeEvent<HTMLInputElement>) => void;
   handleChangeCheck: (arg1: React.ChangeEvent<HTMLInputElement>, arg2: number) => void;
   theme: DefaultTheme;
@@ -62,6 +71,7 @@ export default function ResponseInputForm({
   questionType,
   options,
   questionBankId,
+  answerLength,
   handleInputChange,
   handleChangeCheck,
   theme,
@@ -89,14 +99,19 @@ export default function ResponseInputForm({
       );
     case QuestionType.LONG_ANSWER:
       return (
-        <LongAnswer
-          onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => {
-            handleInputChange(event);
-          }}
-          maxLength={255}
-          placeholder="답변을 입력해주세요"
-          theme={theme}
-        />
+        <>
+          <LongAnswer
+            onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => {
+              handleInputChange(event);
+            }}
+            maxLength={255}
+            placeholder="답변을 입력해주세요"
+            theme={theme}
+          />
+          <LengthHint theme={theme}>
+            {LONG_ANSWER_MIN_LENGTH}자 이상 입력해주세요. (현재 {answerLength}자)
+          </LengthHint>
+        </>
       );
     default:
       return (

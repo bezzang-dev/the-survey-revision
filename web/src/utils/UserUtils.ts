@@ -1,8 +1,11 @@
+import { QueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { NavigateFunction } from 'react-router-dom';
 import { AnyAction, Dispatch } from 'redux';
 
 import axios from '../api/axios';
 import { requests } from '../api/request';
+import { setLoggedIn, setSubPageOpen } from '../types/header';
 import { UserResponse } from '../types/response/User';
 import {
   setAuthDriver,
@@ -15,7 +18,6 @@ import {
 import {
   setUserId,
   setUserEmail,
-  setUserPassword,
   setUserName,
   setUserAddress,
   setUserPoint,
@@ -26,32 +28,33 @@ import {
 /**
  * if we complete logged in this service, userData update in userInformatonReducer
  * @param data : UserInformation list [point, email, name, phoneNumber, address, profileImage]
- * @param password : Save password for updating information on My Page
  * @param dispatch : Function for updating information on react-redux
  */
 type UserStatePayload = UserResponse & {
   point?: string | number | null;
 };
 
-export const setUserInformation = (userdata: UserStatePayload, password: string, dispatch: Dispatch<AnyAction>) => {
+export const setUserInformation = (userdata: UserStatePayload, dispatch: Dispatch<AnyAction>) => {
   dispatch(setUserId(userdata.authorId));
   dispatch(setUserPoint(userdata.point === undefined || userdata.point === null ? '0' : userdata.point.toString()));
   dispatch(setUserEmail(userdata.email));
-  if (password !== 'passwordUndefined') {
-    dispatch(setUserPassword(password));
-  }
   dispatch(setUserName(userdata.name));
   dispatch(setPhoneNumber(userdata.phoneNumber));
-  dispatch(setUserAddress(userdata.address === null ? '주소를 입력해주세요' : userdata.address));
-  dispatch(setUserProfileImage(userdata.profileImage || 'https://images2.alphacoders.com/130/1306410.png'));
+  dispatch(setUserAddress(userdata.address ?? ''));
+  dispatch(setUserProfileImage(userdata.profileImage ?? ''));
 };
 
 // 마이페이지 이동시 사용자 정보 조회 및 업데이트.
 export const updateUserInformation = async (dispatch: Dispatch<AnyAction>, navigate: NavigateFunction) => {
-  const res = await axios.get<UserResponse>(requests.getUserProfile);
-  if (res.status === 200) {
-    setUserInformation(res.data, 'passwordUndefined', dispatch);
+  try {
+    const res = await axios.get<UserResponse>(requests.getUserProfile);
+    setUserInformation(res.data, dispatch);
     navigate('/mypage');
+  } catch (error) {
+    // 세션 만료(401)는 axios.ts에서 로그인 화면으로 보낸다.
+    if (!isAxiosError(error) || error.response?.status !== 401) {
+      navigate('/mypage', { state: { isProfileOutdated: true } });
+    }
   }
 };
 
@@ -60,7 +63,6 @@ export const clearUserInformation = (dispatch: Dispatch<AnyAction>) => {
   // initialize user information.
   dispatch(setUserId(0));
   dispatch(setUserEmail(''));
-  dispatch(setUserPassword(''));
   dispatch(setUserName(''));
   dispatch(setPhoneNumber(''));
   dispatch(setUserAddress(''));
@@ -74,4 +76,12 @@ export const clearUserInformation = (dispatch: Dispatch<AnyAction>) => {
   dispatch(setAuthDriver(false));
   dispatch(setAuthIdentity(false));
   dispatch(setAuthWebMail(false));
+};
+
+// 로그아웃하거나 세션이 끝났을 때 이 브라우저에 남은 사용자 정보를 지운다.
+export const clearSession = (queryClient: QueryClient, dispatch: Dispatch<AnyAction>) => {
+  queryClient.clear();
+  dispatch(setLoggedIn(false));
+  dispatch(setSubPageOpen(false));
+  clearUserInformation(dispatch);
 };

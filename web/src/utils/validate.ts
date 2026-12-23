@@ -196,58 +196,44 @@ export const validateSurveyData = (surveyData: SurveyCreateRequest): InputCheckR
   };
 };
 
+/** 장문 답변의 최소 글자 수. 앞뒤 공백은 세지 않는다. */
+export const LONG_ANSWER_MIN_LENGTH = 10;
+
+const REQUIRED_CHOICE = '필수 질문이에요. 선택지를 골라주세요.';
+const REQUIRED_TEXT = '필수 질문이에요. 답변을 입력해주세요.';
+
 /**
  * 한개의 질문에 대한 답변을 검증
- * 1) 답변이 아직 'undefined'일 경우 질문의 'isRequired' 옵션에 따라 리턴
- * 2) 필수로 응답할 필요 없는 질문의 경우 기본적으로 'true'
- * 2-1) 'LONG_ANSWER'의 경우는 글자수가 10이 넘는지 확인
- * 3) 필수 응답 질문의 경우 답변이 비어있으면 'false'
- * 3-1) 'LONG_ANSWER'의 경우는 글자수가 10이 넘는지 확인
+ * 1) 필수 응답 질문의 답변이 비어있으면 제출할 수 없음
+ * 2) 'LONG_ANSWER'는 필수가 아니어도 답변을 썼다면 최소 글자 수를 채워야 함
  *
- * @param {AnsweredQuestion} answer
+ * @param {AnsweredQuestion | undefined} answer 아직 답변하지 않았으면 'undefined'
  * @param {QuestionBankResponse} question
- * @returns {boolean}
+ * @returns {string} 제출할 수 없는 이유. 문제가 없으면 빈 문자열
  */
-export const validateSurveyAnswer = (answer: AnsweredQuestion, question: QuestionBankResponse): boolean => {
-  if (typeof answer === 'undefined') {
-    return !question.isRequired;
-  }
+export const getSurveyAnswerError = (answer: AnsweredQuestion | undefined, question: QuestionBankResponse): string => {
+  const { isRequired } = question;
+  // 서버는 질문 유형을 이름으로 보낸다.
+  const questionType =
+    typeof question.questionType === 'string' ? QuestionType[question.questionType] : question.questionType;
 
-  let tmpQuestionType: number | string;
-  if (typeof answer.questionType === 'undefined') {
-    tmpQuestionType = -1;
-  } else if (typeof answer.questionType === 'string') {
-    tmpQuestionType = QuestionType[answer.questionType];
-  } else {
-    tmpQuestionType = answer.questionType;
-  }
-
-  // 필수로 응답해야 하는 질문이 아닌 경우
-  if (!answer.isRequired) {
-    if (tmpQuestionType === QuestionType.LONG_ANSWER) {
-      const longAnswer = answer.longAnswer?.trim() ?? '';
-      if (longAnswer !== '' && longAnswer.length < 10) return false;
-    }
-    return true;
-  }
-
-  // 필수로 응답해야 하는 질문일 경우
-  switch (tmpQuestionType) {
+  switch (questionType) {
     case QuestionType.MULTIPLE_CHOICES:
-      if (answer.multipleChoices?.length === 0) return false;
-      break;
+      return isRequired && !answer?.multipleChoices?.length ? REQUIRED_CHOICE : '';
     case QuestionType.SINGLE_CHOICE:
-      if (typeof answer.singleChoice === 'undefined') return false;
-      break;
-    case QuestionType.LONG_ANSWER:
-      if ((answer.longAnswer?.trim().length ?? 0) < 10) return false;
-      break;
+      return isRequired && answer?.singleChoice === undefined ? REQUIRED_CHOICE : '';
     case QuestionType.SHORT_ANSWER:
-      if (answer.shortAnswer?.trim() === '') return false;
-      break;
+      return isRequired && !answer?.shortAnswer?.trim() ? REQUIRED_TEXT : '';
+    case QuestionType.LONG_ANSWER: {
+      const { length } = answer?.longAnswer?.trim() ?? '';
+      if (length === 0) {
+        return isRequired ? REQUIRED_TEXT : '';
+      }
+      return length < LONG_ANSWER_MIN_LENGTH
+        ? `답변이 너무 짧아요. ${LONG_ANSWER_MIN_LENGTH}자 이상 입력해주세요.`
+        : '';
+    }
     default:
-      break;
+      return '';
   }
-
-  return true;
 };
