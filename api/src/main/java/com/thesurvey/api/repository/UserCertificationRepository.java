@@ -1,5 +1,6 @@
 package com.thesurvey.api.repository;
 
+import com.thesurvey.api.domain.EnumTypeEntity.CertificationType;
 import com.thesurvey.api.domain.UserCertification;
 import com.thesurvey.api.domain.UserCertificationId;
 
@@ -13,8 +14,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface UserCertificationRepository extends JpaRepository<UserCertification, UserCertificationId> {
 
-    @Query(value = "SELECT certification_type FROM user_certification WHERE user_id = :userId", nativeQuery = true)
-    List<Integer> findUserCertificationTypeByUserId(@Param("userId") Long userId);
+    @Query("SELECT uc.userCertificationId.certificationType FROM UserCertification uc WHERE uc.userCertificationId.user.userId = :userId")
+    List<CertificationType> findUserCertificationTypeByUserId(@Param("userId") Long userId);
 
     @Query("SELECT uc FROM UserCertification uc WHERE uc.userCertificationId.user.userId = :userId")
     List<UserCertification> findUserCertificationByUserId(@Param("userId") Long userId);

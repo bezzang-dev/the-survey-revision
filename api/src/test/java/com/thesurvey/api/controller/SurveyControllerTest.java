@@ -5,6 +5,7 @@ import com.thesurvey.api.domain.EnumTypeEntity.CertificationType;
 import com.thesurvey.api.domain.EnumTypeEntity.PointTransactionType;
 import com.thesurvey.api.domain.EnumTypeEntity.QuestionType;
 import com.thesurvey.api.domain.Survey;
+import com.thesurvey.api.domain.UserCertification;
 import com.thesurvey.api.dto.request.answeredQuestion.AnsweredQuestionDto;
 import com.thesurvey.api.dto.request.answeredQuestion.AnsweredQuestionRequestDto;
 import com.thesurvey.api.dto.request.question.QuestionBankUpdateRequestDto;
@@ -13,7 +14,6 @@ import com.thesurvey.api.dto.request.question.QuestionOptionUpdateRequestDto;
 import com.thesurvey.api.dto.request.question.QuestionRequestDto;
 import com.thesurvey.api.dto.request.survey.SurveyRequestDto;
 import com.thesurvey.api.dto.request.survey.SurveyUpdateRequestDto;
-import com.thesurvey.api.dto.request.user.UserCertificationUpdateRequestDto;
 import com.thesurvey.api.dto.request.user.UserLoginRequestDto;
 import com.thesurvey.api.dto.request.user.UserRegisterRequestDto;
 import com.thesurvey.api.repository.*;
@@ -101,6 +101,9 @@ public class SurveyControllerTest extends BaseControllerTest {
 
     @Autowired
     AnsweredQuestionService answeredQuestionService;
+
+    @Autowired
+    UserCertificationRepository userCertificationRepository;
 
     SurveyRequestDto surveyRequestDto;
 
@@ -230,20 +233,12 @@ public class SurveyControllerTest extends BaseControllerTest {
                 .answers(List.of(answeredQuestionDto))
                 .build();
 
-        UserCertificationUpdateRequestDto userCertificationUpdateRequestDto = UserCertificationUpdateRequestDto.builder()
-                .isKakaoCertificated(true)
-                .isNaverCertificated(true)
-                .isGoogleCertificated(true)
-                .isWebMailCertificated(true)
-                .isDriverLicenseCertificated(true)
-                .isIdentityCardCertificated(true)
-                .build();
-
-        mockMvc.perform(patch("/users/profile/certifications")
-                        .with(authentication(authentication))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(userCertificationUpdateRequestDto)))
-                .andExpect(status().isOk());
+        userCertificationRepository.save(UserCertification.builder()
+                .user(userRepository.findByName("submitAnswerUser").orElseThrow())
+                .certificationType(CertificationType.GOOGLE)
+                .certificationDate(LocalDateTime.now(ZoneId.of("Asia/Seoul")))
+                .expirationDate(LocalDateTime.now(ZoneId.of("Asia/Seoul")).plusYears(2))
+                .build());
 
         // when
         MvcResult submitResult = mockMvc.perform(post("/surveys/submit")

@@ -39,11 +39,8 @@ public class User extends BaseTimeEntity implements UserDetails {
     )
     private List<Participation> participations;
 
-    @OneToMany(
-        mappedBy = "user",
-        cascade = CascadeType.ALL,
-        orphanRemoval = true
-    )
+    // Not removed with the user: answers are kept anonymously, see UserService.deleteUser.
+    @OneToMany(mappedBy = "user")
     private List<AnsweredQuestion> answeredQuestions;
 
     @OneToMany(
@@ -99,7 +96,11 @@ public class User extends BaseTimeEntity implements UserDetails {
 
     public static final int USER_INITIAL_POINT = 50;
 
-    @Column
+    /**
+     * Saving a user never writes this column, so it cannot overwrite points earned in the meantime.
+     * Change it through {@code PointService}.
+     */
+    @Column(nullable = false, updatable = false)
     private Integer point = USER_INITIAL_POINT;
 
     @Builder
@@ -150,10 +151,6 @@ public class User extends BaseTimeEntity implements UserDetails {
 
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
-    }
-
-    public void updatePoint(Integer point) {
-        this.point = point;
     }
 
     @Override

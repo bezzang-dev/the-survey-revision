@@ -1,5 +1,6 @@
 package com.thesurvey.api.controller;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.List;
 import com.thesurvey.api.domain.EnumTypeEntity.CertificationType;
 import com.thesurvey.api.domain.EnumTypeEntity.QuestionType;
 import com.thesurvey.api.domain.User;
+import com.thesurvey.api.domain.UserCertification;
 import com.thesurvey.api.dto.request.answeredQuestion.AnsweredQuestionDto;
 import com.thesurvey.api.dto.request.answeredQuestion.AnsweredQuestionRequestDto;
 import com.thesurvey.api.dto.request.question.QuestionOptionRequestDto;
@@ -16,6 +18,7 @@ import com.thesurvey.api.dto.request.user.UserCertificationUpdateRequestDto;
 import com.thesurvey.api.dto.request.user.UserLoginRequestDto;
 import com.thesurvey.api.dto.request.user.UserRegisterRequestDto;
 import com.thesurvey.api.dto.request.user.UserUpdateRequestDto;
+import com.thesurvey.api.repository.UserCertificationRepository;
 import com.thesurvey.api.repository.UserRepository;
 import com.thesurvey.api.service.AuthenticationService;
 import com.thesurvey.api.service.UserService;
@@ -61,6 +64,9 @@ public class UserControllerTest extends BaseControllerTest {
     @Autowired
     UserRepository userRepository;
 
+    @Autowired
+    UserCertificationRepository userCertificationRepository;
+
     Authentication authentication;
 
     @BeforeAll
@@ -101,7 +107,7 @@ public class UserControllerTest extends BaseControllerTest {
     }
 
     @Test
-    void testUpdateUserCertifications() throws Exception {
+    void testUserCannotCertifyThemselves() throws Exception {
         // given
         UserCertificationUpdateRequestDto userCertificationUpdateRequestDto = UserCertificationUpdateRequestDto.builder()
             .isKakaoCertificated(true)
@@ -117,13 +123,13 @@ public class UserControllerTest extends BaseControllerTest {
                 .with(authentication(authentication))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(userCertificationUpdateRequestDto)))
-            .andExpect(status().isOk())
+            .andExpect(status().isForbidden())
             .andReturn();
 
         // then
-        JSONObject content = new JSONObject(result.getResponse().getContentAsString());
-        JSONArray certificationInfoList = content.getJSONArray("certificationInfoList");
-        assertThat(certificationInfoList.length()).isEqualTo(4);
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8)).isEqualTo("본인인증은 아직 준비 중입니다.");
+        Long userId = userRepository.findByName(authentication.getName()).orElseThrow().getUserId();
+        assertThat(userCertificationRepository.findUserCertificationByUserId(userId)).isEqualTo(List.of());
     }
 
     @Test
@@ -234,20 +240,12 @@ public class UserControllerTest extends BaseControllerTest {
                 submitAnswerUserLoginRequestDto.getPassword())
         );
 
-        UserCertificationUpdateRequestDto userCertificationUpdateRequestDto = UserCertificationUpdateRequestDto.builder()
-            .isKakaoCertificated(true)
-            .isNaverCertificated(true)
-            .isGoogleCertificated(true)
-            .isWebMailCertificated(true)
-            .isDriverLicenseCertificated(false)
-            .isIdentityCardCertificated(true)
-            .build();
-
-        mockMvc.perform(patch("/users/profile/certifications")
-                .with(authentication(submitUserAuthentication))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(userCertificationUpdateRequestDto)))
-            .andExpect(status().isOk());
+        userCertificationRepository.save(UserCertification.builder()
+            .user(userRepository.findByName("submitAnswerUser").orElseThrow())
+            .certificationType(CertificationType.GOOGLE)
+            .certificationDate(LocalDateTime.now(ZoneId.of("Asia/Seoul")))
+            .expirationDate(LocalDateTime.now(ZoneId.of("Asia/Seoul")).plusYears(2))
+            .build());
 
         mockMvc.perform(post("/surveys/submit")
                 .with(authentication(submitUserAuthentication))

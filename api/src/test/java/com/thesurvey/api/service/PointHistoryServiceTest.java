@@ -46,9 +46,6 @@ public class PointHistoryServiceTest {
     PointHistoryRepository pointHistoryRepository;
 
     @Autowired
-    PointHistoryService pointHistoryService;
-
-    @Autowired
     AuthenticationService authenticationService;
 
     @Autowired

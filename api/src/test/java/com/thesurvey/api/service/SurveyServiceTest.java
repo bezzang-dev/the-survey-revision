@@ -268,7 +268,7 @@ public class SurveyServiceTest {
 
         // when
         Page<Survey> testSurveyPage = new PageImpl<>(List.of(survey));
-        when(surveyRepository.findAllInDescendingOrder(any())).thenReturn(testSurveyPage);
+        when(surveyRepository.findAllInDescendingOrder(any(), any())).thenReturn(testSurveyPage);
 
         // then
         assertThrows(BadRequestExceptionMapper.class,

@@ -52,10 +52,14 @@ public class QuestionOptionService {
                 () -> new NotFoundExceptionMapper(ErrorMessage.QUESTION_OPTION_NOT_FOUND,
                     questionOptionUpdateRequestDto.getOptionId()));
 
-            questionOption.changeOption(
-                StringUtil.trim(questionOptionUpdateRequestDto.getOption()));
-            questionOption.changeDescription(
-                StringUtil.trim(questionOptionUpdateRequestDto.getDescription()));
+            if (questionOptionUpdateRequestDto.getOption() != null) {
+                questionOption.changeOption(
+                    StringUtil.trim(questionOptionUpdateRequestDto.getOption()));
+            }
+            if (questionOptionUpdateRequestDto.getDescription() != null) {
+                questionOption.changeDescription(
+                    StringUtil.trim(questionOptionUpdateRequestDto.getDescription()));
+            }
 
         }
 

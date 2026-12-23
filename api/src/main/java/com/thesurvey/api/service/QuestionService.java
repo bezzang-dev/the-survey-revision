@@ -112,9 +112,14 @@ public class QuestionService {
                 throw new BadRequestExceptionMapper(ErrorMessage.QUESTION_NOT_FOUND);
             }
 
-            questionBank.changeTitle(StringUtil.trim(questionBankUpdateRequestDto.getTitle()));
-            questionBank.changeDescription(
-                    StringUtil.trim(questionBankUpdateRequestDto.getDescription()));
+            if (questionBankUpdateRequestDto.getTitle() != null) {
+                questionBank.changeTitle(StringUtil.trim(questionBankUpdateRequestDto.getTitle()));
+            }
+
+            if (questionBankUpdateRequestDto.getDescription() != null) {
+                questionBank.changeDescription(
+                        StringUtil.trim(questionBankUpdateRequestDto.getDescription()));
+            }
 
             if (questionBankUpdateRequestDto.getQuestionType() != null) {
                 if (questionBankUpdateRequestDto.getQuestionType() != questionBank.getQuestionType()) {

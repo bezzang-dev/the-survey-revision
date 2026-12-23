@@ -34,6 +34,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -56,13 +57,15 @@ public class SurveyService {
 
     private final ParticipationService participationService;
 
+    private final SurveyContentService surveyContentService;
+
     private final AnsweredQuestionService answeredQuestionService;
 
     private final QuestionOptionMapper questionOptionMapper;
 
     private final QuestionBankMapper questionBankMapper;
 
-    private final PointHistoryService pointHistoryService;
+    private final PointService pointService;
 
     private final AnsweredQuestionRepository answeredQuestionRepository;
 
@@ -87,7 +90,7 @@ public class SurveyService {
         }
 
         Page<Survey> surveyPage = surveyRepository.findAllInDescendingOrder(
-                PageRequest.of(page - 1, 8));
+                now(), PageRequest.of(page - 1, PAGE_SIZE));
         if (surveyPage.getTotalElements() != 0 && surveyPage.getTotalPages() < page) {
             throw new NotFoundExceptionMapper(ErrorMessage.PAGE_NOT_FOUND);
         }
@@ -97,26 +100,26 @@ public class SurveyService {
         return surveyMapper.toSurveyListPageDto(surveyPageDtoList, surveyPage);
     }
 
+    /**
+     * Who may open the survey is checked on every request. Only the content comes from the cache.
+     */
     @Transactional(readOnly = true)
-    @Cacheable(value = "surveyCache", key = "#surveyId")
     public SurveyResponseDto getSurveyBySurveyIdWithRelatedQuestion(Long surveyId) {
         Survey survey = getSurveyFromSurveyId(surveyId);
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        List<Integer> surveyCertificationList =
-                surveyRepository.findCertificationTypeBySurveyIdAndAuthorId(surveyId, survey.getAuthorId());
         Long userId = userUtil.getUserIdFromAuthentication(authentication);
 
         // validate if the user has completed the necessary certifications for the survey
-        if(!survey.getAuthorId().equals(userId)){
-            answeredQuestionService.validateUserCompletedCertification(surveyCertificationList, userId);
+        if (!survey.getAuthorId().equals(userId)) {
+            answeredQuestionService.validateUserCompletedCertification(survey.getCertificationTypes(), userId);
         }
 
         // validate if a user has already responded to the survey
-        if (answeredQuestionRepository.existsByUserIdAndSurveyId(userId, survey.getSurveyId())) {
+        if (answeredQuestionRepository.existsByUserIdAndSurveyId(userId, surveyId)) {
             throw new ForbiddenRequestExceptionMapper(ErrorMessage.ANSWER_ALREADY_SUBMITTED);
         }
 
-        return surveyMapper.toSurveyResponseDto(survey, survey.getAuthorId());
+        return surveyContentService.getContent(surveyId);
     }
 
     @Transactional(readOnly = true)
@@ -158,13 +161,9 @@ public class SurveyService {
 
 //    @Lockable(key = "createSurveyLock")
     public SurveyResponseDto createSurvey(SurveyRequestDto surveyRequestDto) {
-        List<EnumTypeEntity.CertificationType> certificationTypes =
-                surveyRequestDto.getCertificationTypes().isEmpty()
-                        ? List.of(EnumTypeEntity.CertificationType.NONE) : surveyRequestDto.getCertificationTypes();
-
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         User user = userUtil.getUserFromAuthentication(authentication);
-        return surveyTransactionService.createSurveyTransactional(surveyRequestDto, user, certificationTypes);
+        return surveyTransactionService.createSurveyTransactional(surveyRequestDto, user);
     }
 
     @Transactional
@@ -181,19 +180,36 @@ public class SurveyService {
         validateSurveyAuthor(user.getUserId(), survey.getAuthorId());
 
         // validate for attempts to delete a started survey.
-        if (survey.getStartedDate().isBefore(LocalDateTime.now(ZoneId.of("Asia/Seoul")))
-                && LocalDateTime.now(ZoneId.of("Asia/Seoul")).isBefore(survey.getEndedDate())) {
+        LocalDateTime now = now();
+        if (survey.isStarted(now) && !survey.isEnded(now)) {
             throw new BadRequestExceptionMapper(ErrorMessage.SURVEY_ALREADY_STARTED);
         }
 
-        List<QuestionBank> questionBankList = questionBankRepository.findAllBySurveyId(surveyId);
-        int surveyCreatePoints = questionBankList.stream()
-                .mapToInt(questionBank -> PointUtil.calculateSurveyCreatePoints(questionBank.getQuestionType()))
-                .sum();
-        user.updatePoint(user.getPoint() + surveyCreatePoints);
-        userRepository.save(user);
+        // Refund only while nobody could have answered yet.
+        if (!survey.isStarted(now)) {
+            int surveyCreatePoints = questionBankRepository.findAllBySurveyId(surveyId).stream()
+                    .mapToInt(questionBank -> PointUtil.calculateSurveyCreatePoints(questionBank.getQuestionType()))
+                    .sum();
+            pointService.changePoint(user, surveyCreatePoints);
+        }
 
-        pointHistoryService.savePointHistory(user, surveyCreatePoints);
+        deleteWithAnswers(survey);
+    }
+
+    /**
+     * Called when the author leaves. Results collected so far are kept: running surveys end now,
+     * and surveys that have not started are deleted.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void closeSurveysOfAuthor(Long authorId) {
+        LocalDateTime now = now();
+        surveyRepository.findAllByAuthorIdAndStartedDateAfter(authorId, now).forEach(this::deleteWithAnswers);
+        surveyRepository.endRunningSurveys(authorId, now);
+    }
+
+    private void deleteWithAnswers(Survey survey) {
+        Long surveyId = survey.getSurveyId();
+        answeredQuestionService.deleteAnswer(surveyId);
         participationService.deleteParticipation(surveyId);
         questionService.deleteQuestion(surveyId);
         surveyRepository.delete(survey);
@@ -212,8 +228,14 @@ public class SurveyService {
         // validate survey request dto
         validateUpdateSurvey(survey, surveyUpdateRequestDto);
 
-        survey.changeTitle(StringUtil.trim(surveyUpdateRequestDto.getTitle()));
-        survey.changeDescription(StringUtil.trim(surveyUpdateRequestDto.getDescription()));
+        // Only the fields that were sent are changed.
+        if (surveyUpdateRequestDto.getTitle() != null) {
+            survey.changeTitle(StringUtil.trim(surveyUpdateRequestDto.getTitle()));
+        }
+
+        if (surveyUpdateRequestDto.getDescription() != null) {
+            survey.changeDescription(StringUtil.trim(surveyUpdateRequestDto.getDescription()));
+        }
 
         if (surveyUpdateRequestDto.getStartedDate() != null) {
             survey.changeStartedDate(surveyUpdateRequestDto.getStartedDate());
@@ -223,10 +245,12 @@ public class SurveyService {
             survey.changeEndedDate(surveyUpdateRequestDto.getEndedDate());
         }
 
-        questionService.updateQuestion(surveyId, surveyUpdateRequestDto.getQuestions());
+        if (surveyUpdateRequestDto.getQuestions() != null) {
+            questionService.updateQuestion(surveyId, surveyUpdateRequestDto.getQuestions());
+        }
 
         // 수정된 설문이 속한 페이지만 무효화 (전체 무효화 방지)
-        long newerCount = surveyRepository.countActiveSurveysNewerThan(surveyId);
+        long newerCount = surveyRepository.countActiveSurveysNewerThan(surveyId, now());
         int pageNumber = (int) (newerCount / PAGE_SIZE) + 1;
         org.springframework.cache.Cache surveyListCache = cacheManager.getCache("surveyListCache");
         if (surveyListCache != null) {
@@ -253,15 +277,18 @@ public class SurveyService {
             throw new BadRequestExceptionMapper(ErrorMessage.SURVEY_ALREADY_STARTED);
         }
 
+        LocalDateTime newStartedDate = surveyUpdateRequestDto.getStartedDate();
+        LocalDateTime startedDate = newStartedDate != null ? newStartedDate : survey.getStartedDate();
+        LocalDateTime endedDate = surveyUpdateRequestDto.getEndedDate() != null
+                ? surveyUpdateRequestDto.getEndedDate() : survey.getEndedDate();
+
         // validate for when the start time of the survey is set after the end time.
-        if (surveyUpdateRequestDto.getEndedDate()
-                .isBefore(surveyUpdateRequestDto.getStartedDate())) {
+        if (endedDate.isBefore(startedDate)) {
             throw new BadRequestExceptionMapper(ErrorMessage.STARTEDDATE_ISAFTER_ENDEDDATE);
         }
 
         // `startedDate` is only allowed to be within 5 seconds from now or later.
-        if (surveyUpdateRequestDto.getStartedDate()
-                .isBefore(LocalDateTime.now(ZoneId.of("Asia/Seoul")).minusSeconds(5))) {
+        if (newStartedDate != null && newStartedDate.isBefore(now().minusSeconds(5))) {
             throw new BadRequestExceptionMapper(ErrorMessage.STARTEDDATE_ISBEFORE_CURRENTDATE);
         }
 
@@ -271,6 +298,10 @@ public class SurveyService {
         if (!userId.equals(authorId)) {
             throw new ForbiddenRequestExceptionMapper(ErrorMessage.AUTHOR_NOT_MATCHING);
         }
+    }
+
+    private static LocalDateTime now() {
+        return LocalDateTime.now(ZoneId.of("Asia/Seoul"));
     }
 
     private Survey getSurveyFromSurveyId(Long surveyId) {

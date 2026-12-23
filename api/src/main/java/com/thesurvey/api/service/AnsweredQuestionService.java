@@ -12,9 +12,8 @@ import com.thesurvey.api.exception.mapper.ForbiddenRequestExceptionMapper;
 import com.thesurvey.api.exception.mapper.NotFoundExceptionMapper;
 import com.thesurvey.api.exception.mapper.UnauthorizedRequestExceptionMapper;
 import com.thesurvey.api.repository.*;
+import com.thesurvey.api.service.command.AnsweredQuestionCreateCommands.ChangePointCommand;
 import com.thesurvey.api.service.command.AnsweredQuestionCreateCommands.SaveParticipationCommand;
-import com.thesurvey.api.service.command.AnsweredQuestionCreateCommands.SavePointHistoryCommand;
-import com.thesurvey.api.service.command.AnsweredQuestionCreateCommands.UpdateUserPointsCommand;
 import com.thesurvey.api.service.command.Command;
 import com.thesurvey.api.service.command.CommandExecutor;
 import com.thesurvey.api.service.mapper.AnsweredQuestionMapper;
@@ -30,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -46,7 +46,7 @@ public class AnsweredQuestionService {
     private final AnsweredQuestionRepository answeredQuestionRepository;
     private final ParticipationService participationService;
     private final UserCertificationRepository userCertificationRepository;
-    private final PointHistoryService pointHistoryService;
+    private final PointService pointService;
     private final UserRepository userRepository;
     private final AnsweredQuestionMapper answeredQuestionMapper;
     private final QuestionRepository questionRepository;
@@ -84,8 +84,7 @@ public class AnsweredQuestionService {
         // Execute validation and fetch survey command
         Survey survey = surveyRepository.findBySurveyId(answeredQuestionRequestDto.getSurveyId())
                 .orElseThrow(() -> new NotFoundExceptionMapper(ErrorMessage.SURVEY_NOT_FOUND));
-        List<Integer> surveyCertificationList = surveyRepository.findCertificationTypeBySurveyIdAndAuthorId(survey.getSurveyId(), survey.getAuthorId());
-        validateUserCompletedCertification(surveyCertificationList, user.getUserId());
+        validateUserCompletedCertification(survey.getCertificationTypes(), user.getUserId());
         validateCreateAnswerRequest(user, survey);
 
         // Execute validation and fetch rewardPoints
@@ -93,9 +92,8 @@ public class AnsweredQuestionService {
 
         // Initialize and execute other commands
         List<Command> commands = List.of(
-                new SaveParticipationCommand(participationService, user, survey, surveyCertificationList),
-                new SavePointHistoryCommand(user, pointHistoryService, rewardPoints),
-                new UpdateUserPointsCommand(userRepository, user, rewardPoints)
+                new SaveParticipationCommand(participationService, user, survey),
+                new ChangePointCommand(pointService, user, rewardPoints)
         );
 
         CommandExecutor executor = new CommandExecutor(commands);
@@ -108,20 +106,19 @@ public class AnsweredQuestionService {
     @Transactional
     public void deleteAnswer(Long surveyId) {
         log.info("Deleting answers for survey ID: {}", surveyId);
-        List<AnsweredQuestion> answeredQuestionList = answeredQuestionRepository.findAllBySurveyId(surveyId);
-        answeredQuestionRepository.deleteAll(answeredQuestionList);
+        answeredQuestionRepository.deleteBySurveyId(surveyId);
         log.info("Answers deleted for survey ID: {}", surveyId);
     }
 
     // validate if the user has completed the necessary certifications for the survey
-    public void validateUserCompletedCertification(List<Integer> surveyCertificationList,
+    public void validateUserCompletedCertification(Collection<CertificationType> requiredCertifications,
                                                    Long userId) {
-        if (surveyCertificationList.contains(CertificationType.NONE.getCertificationTypeId())) {
+        if (requiredCertifications.isEmpty()) {
             return;
         }
-        List<Integer> userCertificationList = userCertificationRepository.findUserCertificationTypeByUserId(
+        List<CertificationType> userCertificationList = userCertificationRepository.findUserCertificationTypeByUserId(
                 userId);
-        if (!new HashSet<>(userCertificationList).containsAll(surveyCertificationList)) {
+        if (!new HashSet<>(userCertificationList).containsAll(requiredCertifications)) {
             log.warn("User: {} has not completed necessary certifications", userId);
             throw new UnauthorizedRequestExceptionMapper(ErrorMessage.CERTIFICATION_NOT_COMPLETED);
         }

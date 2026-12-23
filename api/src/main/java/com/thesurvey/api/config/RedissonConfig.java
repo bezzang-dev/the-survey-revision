@@ -19,7 +19,8 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @Configuration
-@EnableCaching
+// Outside of the transaction: evict after commit, so that the old data is not cached again.
+@EnableCaching(order = 0)
 @EnableRedisHttpSession
 @Profile("!test")
 public class RedissonConfig {

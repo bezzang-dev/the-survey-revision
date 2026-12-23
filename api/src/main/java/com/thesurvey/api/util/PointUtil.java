@@ -60,10 +60,4 @@ public class PointUtil {
             .sum();
     }
 
-    public static void validateUserPoint(int surveyCreatePoint, int userTotalPoint) {
-        if (userTotalPoint - surveyCreatePoint < 0) {
-            throw new BadRequestExceptionMapper(ErrorMessage.SURVEY_CREATE_POINT_NOT_ENOUGH);
-        }
-    }
-
 }

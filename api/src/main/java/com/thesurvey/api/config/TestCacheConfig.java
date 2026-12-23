@@ -9,7 +9,8 @@ import org.springframework.context.annotation.Profile;
 
 @Configuration
 @Profile("test")
-@EnableCaching
+// Outside of the transaction: evict after commit, so that the old data is not cached again.
+@EnableCaching(order = 0)
 public class TestCacheConfig {
 
     @Bean
