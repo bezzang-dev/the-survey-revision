@@ -104,6 +104,24 @@ class CoreFlowTest {
     }
 
     @Test
+    void sessionOfAnotherDeviceEndsWithTheAccountEvenIfTheNameIsTakenAgain() throws Exception {
+        Browser first = registerAndLogin("flowLeaver");
+        Browser second = new Browser();
+        assertThat(second.login("flowLeaver").status).isEqualTo(200);
+
+        assertThat(first.send("DELETE", "/users", null).status).isEqualTo(204);
+        assertThat(second.send("GET", "/users/profile", null).status).isEqualTo(401);
+
+        Browser newcomer = new Browser();
+        assertThat(newcomer.register("flowLeaver", "flowNewcomer@test.com").status).isEqualTo(200);
+        assertThat(newcomer.login("flowNewcomer").status).isEqualTo(200);
+
+        assertThat(second.send("GET", "/users/profile", null).status).isEqualTo(401);
+        assertThat(second.send("DELETE", "/users", null).status).isEqualTo(401);
+        assertThat(newcomer.send("GET", "/users/profile", null).status).isEqualTo(200);
+    }
+
+    @Test
     void loginRenewsAnExistingSessionId() throws Exception {
         Browser user = registerAndLogin("flowFixation");
         String before = user.sessionId();
