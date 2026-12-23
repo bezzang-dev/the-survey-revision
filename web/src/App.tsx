@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useStore } from 'react-redux';
@@ -44,7 +44,8 @@ function App() {
   }, [navigate, store]);
 
   // 로그인 화면으로 옮긴 뒤에 지운다. 먼저 지우면 ProtectedRoute도 함께 이동해 방문 기록이 두 번 쌓인다.
-  useEffect(() => {
+  // 로그인 화면이 로그인된 상태로 잠깐 보이지 않도록 화면을 그리기 전에 실행한다.
+  useLayoutEffect(() => {
     if (isSessionExpired) {
       clearSession(queryClient, store.dispatch);
     }
