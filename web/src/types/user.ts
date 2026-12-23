@@ -3,7 +3,6 @@ export type UserInformationState = {
   email: string;
   name: string;
   point: string;
-  password: string;
   phoneNumber: string;
   address: string;
   profileImage: string;
@@ -21,11 +20,6 @@ export const setUserPoint = (payload: string) => ({
 
 export const setUserEmail = (payload: string) => ({
   type: 'CHANGE_EMAIL',
-  payload: payload,
-});
-
-export const setUserPassword = (payload: string) => ({
-  type: 'CHANGE_PASSWORD',
   payload: payload,
 });
 
@@ -53,7 +47,6 @@ export type UserInformationAction =
   | ReturnType<typeof setUserId>
   | ReturnType<typeof setUserPoint>
   | ReturnType<typeof setUserEmail>
-  | ReturnType<typeof setUserPassword>
   | ReturnType<typeof setUserName>
   | ReturnType<typeof setPhoneNumber>
   | ReturnType<typeof setUserAddress>

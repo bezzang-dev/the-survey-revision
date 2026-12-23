@@ -153,7 +153,6 @@ export default function QuestionForm({ question, index, userAnswers, setUserAnsw
     setUserAnswers(newUserAnswers);
   };
 
-  // TODO: show current and max text count
   return (
     <Container>
       <HeadContainer>
@@ -173,6 +172,7 @@ export default function QuestionForm({ question, index, userAnswers, setUserAnsw
           questionType={question.questionType}
           options={question.questionOptions}
           questionBankId={question.questionBankId}
+          answerLength={userAnswers[index]?.longAnswer?.trim().length ?? 0}
           handleInputChange={handleInputChange}
           handleChangeCheck={handleChangeCheck}
           theme={theme}

@@ -74,15 +74,28 @@ interface ErrorPageProps {
   labelText: string;
   buttonText: string;
   navigateRoute: string;
+  /** Called instead of moving to `navigateRoute`. */
+  handleRetry?: () => void;
   theme: DefaultTheme;
   toggleTheme: () => void;
 }
 
-export default function ErrorPage({ labelText, buttonText, navigateRoute, theme, toggleTheme }: ErrorPageProps) {
+export default function ErrorPage({
+  labelText,
+  buttonText,
+  navigateRoute,
+  handleRetry,
+  theme,
+  toggleTheme,
+}: ErrorPageProps) {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
   const handleClick = () => {
+    if (handleRetry) {
+      handleRetry();
+      return;
+    }
     if (labelText === '로그인이 만료 되었어요.') {
       dispatch(setLoggedIn(false));
     }
@@ -117,3 +130,7 @@ export default function ErrorPage({ labelText, buttonText, navigateRoute, theme,
     </Container>
   );
 }
+
+ErrorPage.defaultProps = {
+  handleRetry: undefined,
+};

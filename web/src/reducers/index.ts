@@ -1,23 +1,10 @@
 import { combineReducers } from 'redux';
-import { createTransform, persistReducer } from 'redux-persist';
+import { persistReducer } from 'redux-persist';
 import storage from 'redux-persist/lib/storage';
 
-import { UserInformationState } from '../types/user';
 import { headerReducer } from './header';
 import { surveyAuthReducer } from './survey';
 import { userInformationReducer } from './userInfo';
-
-const userInformationTransform = createTransform(
-  (inboundState: UserInformationState) => ({
-    ...inboundState,
-    password: '',
-  }),
-  (outboundState: UserInformationState) => ({
-    ...outboundState,
-    password: '',
-  }),
-  { whitelist: ['userInformation'] }
-);
 
 /**
  * Maintaining all status through redux
@@ -26,7 +13,6 @@ const userInformationTransform = createTransform(
 export const persistConfig = {
   key: 'root',
   storage,
-  transforms: [userInformationTransform],
 };
 
 /**

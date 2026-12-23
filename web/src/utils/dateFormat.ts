@@ -41,16 +41,14 @@ export const getDDay = (dDate: string | Date): number => {
 };
 
 /**
- * Returns remaining time to given `date` from now.
+ * Split remaining time into units. A part of a second counts as a full second,
+ * so the result is not all zero while there is time left.
  *
- * @param {string | Date} date yyyy-mm-dd'T'hh:MM:ss
+ * @param {number} milliseconds Remaining time
  * @returns Remaining days, hours, minutes, seconds in number type each.
  */
-export const getTimeRemaining = (date: string) => {
-  const startDate = new Date(date);
-  const now = new Date();
-
-  const totalSeconds = Math.floor((startDate.getTime() - now.getTime()) / 1000);
+export const getTimeRemaining = (milliseconds: number) => {
+  const totalSeconds = Math.ceil(milliseconds / 1000);
 
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor(totalSeconds / 3600) % 24;

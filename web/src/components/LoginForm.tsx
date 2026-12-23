@@ -124,7 +124,7 @@ export default function LoginForm({ theme }: LoginFormProps) {
       .post<UserResponse>(requests.login, loginRequestBody)
       .then((res) => {
         if (res.status === 200) {
-          setUserInformation(res.data, password, dispatch);
+          setUserInformation(res.data, dispatch);
           dispatch(setLoggedIn(true));
           navigate('../../');
         }

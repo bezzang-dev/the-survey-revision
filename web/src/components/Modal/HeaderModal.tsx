@@ -8,8 +8,8 @@ import styled, { DefaultTheme } from 'styled-components';
 import axios from '../../api/axios';
 import { requests } from '../../api/request';
 import { useOnClickOutside } from '../../hooks/useOnClickOutside';
-import { setLoggedIn, setSubPageOpen } from '../../types/header';
-import { clearUserInformation, updateUserInformation } from '../../utils/UserUtils';
+import { setSubPageOpen } from '../../types/header';
+import { clearSession, updateUserInformation } from '../../utils/UserUtils';
 
 const SubPageContainer = styled.div`
   display: flex;
@@ -64,10 +64,7 @@ export default function Header({ theme }: HeaderProps) {
     } catch {
       // 서버에 연결할 수 없어도 이 브라우저에 남은 사용자 정보는 지운다.
     }
-    queryClient.clear();
-    dispatch(setLoggedIn(false));
-    dispatch(setSubPageOpen(false));
-    clearUserInformation(dispatch);
+    clearSession(queryClient, dispatch);
     navigate('../../../');
   };
 
