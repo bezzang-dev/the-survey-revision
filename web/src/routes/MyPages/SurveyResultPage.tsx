@@ -67,8 +67,8 @@ const ListBoxButton = styled.button`
 
 const ResultBox = styled.div<{ isOpen: boolean }>`
   overflow: hidden;
-  transition: max-height 0.3s ease, opacity 0.2s ease;
-  max-height: ${(props) => (props.isOpen ? '700px' : '0')};
+  transition: opacity 0.2s ease;
+  max-height: ${(props) => (props.isOpen ? 'none' : '0')};
   opacity: ${(props) => (props.isOpen ? 1 : 0)};
   padding: ${(props) => (props.isOpen ? '16px' : '0 16px')};
 `;
@@ -157,18 +157,35 @@ export default function SurveyResultPage() {
     }
   };
 
-  const { data, isLoading, isError } = useQuery<SurveyResultListResponse[]>(['SurveyResultList'], fetchSurveyResultList, {
-    cacheTime: 5 * 60 * 1000,
-    staleTime: 20 * 1000,
-    retry: 1,
-    refetchOnWindowFocus: false,
-  });
+  const { data, isLoading, refetch } = useQuery<SurveyResultListResponse[]>(
+    ['SurveyResultList'],
+    fetchSurveyResultList,
+    {
+      cacheTime: 5 * 60 * 1000,
+      staleTime: 20 * 1000,
+      retry: 1,
+      refetchOnWindowFocus: false,
+    }
+  );
 
   if (isLoading) {
     return <LoadingForm />;
   }
 
-  if (isError || data === undefined || data.length === 0) {
+  if (data === undefined) {
+    return (
+      <ErrorPage
+        labelText="설문 결과 목록을 불러오지 못했어요."
+        buttonText="다시 시도하기"
+        navigateRoute="/mypage/survey-result"
+        handleRetry={refetch}
+        theme={theme}
+        toggleTheme={toggleTheme}
+      />
+    );
+  }
+
+  if (data.length === 0) {
     return (
       <ErrorPage
         labelText="앗! 아직 설문을 만들지 않았어요."

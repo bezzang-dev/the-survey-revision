@@ -11,7 +11,7 @@ import { dateFormatUpToDate, getDDay } from '../../utils/dateFormat';
 import { removeEmptyAnswer } from '../../utils/removeEmptyAnswer';
 import { responseErrorHandle } from '../../utils/responseErrorHandle';
 import { scrollToRef } from '../../utils/scroll';
-import { validateSurveyAnswer } from '../../utils/validate';
+import { getSurveyAnswerError } from '../../utils/validate';
 import RectangleButton from '../Button/RectangleButton';
 import { AlertModal, ConfirmModal, SurveyPageResultModal } from '../Modal';
 import QuestionForm from './QuestionForm';
@@ -20,13 +20,21 @@ const Container = styled.div`
   background-color: ${(props) => props.theme.colors.background};
 `;
 
-const QuestionContainer = styled.div`
+const QuestionContainer = styled.div<{ hasError: boolean }>`
   margin-top: 23px;
   border-radius: ${(props) => props.theme.borderRadius};
-  border-left: 16px solid ${(props) => props.theme.colors.primary};
+  border-left: 16px solid ${(props) => (props.hasError ? '#FF5733' : props.theme.colors.primary)};
   padding: 1.2vh 2vw 1.2vh 2vw;
   color: ${(props) => props.theme.colors.default};
   background-color: ${(props) => props.theme.colors.container};
+`;
+
+const ErrorText = styled.p`
+  margin: 5px 0;
+  text-align: right;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ff5733;
 `;
 
 const HeadContainer = styled.div`
@@ -74,6 +82,7 @@ export default function SurveyParticipateForm({ surveyData, theme }: SurveyParti
   const [confirmModalOpen, setConfirmModalOpen] = useState<boolean>(false);
   const [warnText, setWarnText] = useState<string>('');
   const [userAnswers, setUserAnswers] = useState<Array<AnsweredQuestion>>([]);
+  const [blockedIndex, setBlockedIndex] = useState<number>(-1);
   const [earnedPoint, setEarnedPoint] = useState<number>(0);
 
   const remainDate = useMemo(() => getDDay(endedDate), [endedDate]);
@@ -98,35 +107,22 @@ export default function SurveyParticipateForm({ surveyData, theme }: SurveyParti
       });
   };
 
-  const turnOnUserAttention = (domIndex: number) => {
-    questionRefs.current[domIndex].style.borderLeft = '16px solid #FF5733';
-    scrollToRef(questionRefs, domIndex);
-  };
-
-  const turnOffUserAttention = (domIndex: number) => {
-    questionRefs.current[domIndex].style.borderLeft = `16px solid ${theme.colors.primary}`;
-  };
-
   const checkAnswers = () => {
-    let answersVerification = true;
-    if (typeof surveyData !== 'undefined') {
-      for (let i = 0; i < surveyData.questions.length; i += 1) {
-        if (validateSurveyAnswer(userAnswers[i], surveyData.questions[i])) {
-          turnOffUserAttention(i);
-        } else {
-          turnOnUserAttention(i);
-          answersVerification = false;
-          return answersVerification;
-        }
-      }
-
-      if (removeEmptyAnswer(userAnswers).length === 0) {
-        answersVerification = false;
-        setWarnText('최소한 하나의 질문에 응답해야 합니다.');
-        setAlertModalOpen(true);
-      }
+    const invalidIndex = surveyData.questions.findIndex(
+      (question, index) => getSurveyAnswerError(userAnswers[index], question) !== ''
+    );
+    setBlockedIndex(invalidIndex);
+    if (invalidIndex !== -1) {
+      scrollToRef(questionRefs, invalidIndex);
+      return false;
     }
-    return answersVerification;
+
+    if (removeEmptyAnswer(userAnswers).length === 0) {
+      setWarnText('최소한 하나의 질문에 응답해야 합니다.');
+      setAlertModalOpen(true);
+      return false;
+    }
+    return true;
   };
 
   const handleSubmitButtonClick = () => {
@@ -153,24 +149,31 @@ export default function SurveyParticipateForm({ surveyData, theme }: SurveyParti
       </HeadContainer>
 
       <BodyContainer theme={theme}>
-        {surveyData?.questions?.map((question: QuestionBankResponse, index: number) => (
-          <QuestionContainer
-            theme={theme}
-            key={question.questionBankId}
-            ref={(element) => {
-              questionRefs.current[index] = element as HTMLDivElement;
-            }}
-          >
-            <QuestionForm
-              key={question.questionBankId}
-              question={question}
-              index={index}
-              userAnswers={userAnswers}
-              setUserAnswers={setUserAnswers}
+        {surveyData?.questions?.map((question: QuestionBankResponse, index: number) => {
+          // 제출이 막힌 질문을 고치면 바로 사라지도록 현재 답변으로 다시 확인한다.
+          const errorText = index === blockedIndex ? getSurveyAnswerError(userAnswers[index], question) : '';
+
+          return (
+            <QuestionContainer
               theme={theme}
-            />
-          </QuestionContainer>
-        ))}
+              key={question.questionBankId}
+              hasError={errorText !== ''}
+              ref={(element) => {
+                questionRefs.current[index] = element as HTMLDivElement;
+              }}
+            >
+              <QuestionForm
+                key={question.questionBankId}
+                question={question}
+                index={index}
+                userAnswers={userAnswers}
+                setUserAnswers={setUserAnswers}
+                theme={theme}
+              />
+              {errorText && <ErrorText role="alert">{errorText}</ErrorText>}
+            </QuestionContainer>
+          );
+        })}
 
         <ButtonContainer>
           <RectangleButton

@@ -2,6 +2,7 @@ import React from 'react';
 
 import styled, { DefaultTheme } from 'styled-components';
 
+import { AnsweredQuestionResult } from '../types/response/AnsweredQuestion';
 import { SurveyResultResponse } from '../types/response/Survey';
 
 const SurveyResultContainer = styled.section`
@@ -48,6 +49,80 @@ const QuestionMeta = styled.div`
   opacity: 0.8;
 `;
 
+const AnswerList = styled.ul`
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  font-size: clamp(13px, 1.4vw, 15px);
+`;
+
+const AnswerItem = styled.li`
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: ${(props) => props.theme.border};
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+`;
+
+const AnswerCount = styled.span`
+  flex-shrink: 0;
+  font-weight: 700;
+`;
+
+interface QuestionAnswersProps {
+  result: AnsweredQuestionResult;
+  theme: DefaultTheme;
+}
+
+function QuestionAnswers({ result, theme }: QuestionAnswersProps) {
+  const { questionType, optionAnswers, textAnswers } = result;
+
+  if (optionAnswers.length === 0 && textAnswers.length === 0) {
+    return <QuestionMeta>아직 응답이 없어요.</QuestionMeta>;
+  }
+
+  if (optionAnswers.length === 0) {
+    return (
+      <>
+        <QuestionMeta>주관식 답변 {textAnswers.length}건</QuestionMeta>
+        <AnswerList>
+          {textAnswers.map((answer, index) => (
+            // 같은 답변이 여러 번 나올 수 있고 순서가 바뀌지 않는다.
+            // eslint-disable-next-line react/no-array-index-key
+            <AnswerItem key={index} theme={theme}>
+              {answer}
+            </AnswerItem>
+          ))}
+        </AnswerList>
+      </>
+    );
+  }
+
+  const total = optionAnswers.reduce((sum, option) => sum + option.totalResponseCount, 0);
+
+  return (
+    <>
+      <QuestionMeta>
+        {/* 서버는 복수 선택 문항의 응답자 수를 주지 않아 전체 선택 수를 기준으로 계산한다. */}
+        {questionType === 'MULTIPLE_CHOICES' ? `복수 선택, 전체 선택 ${total}건 기준` : `응답 ${total}건`}
+      </QuestionMeta>
+      <AnswerList>
+        {optionAnswers.map(({ questionOptionId, option, totalResponseCount }) => (
+          <AnswerItem key={questionOptionId} theme={theme}>
+            <span>{option}</span>
+            <AnswerCount>
+              {totalResponseCount}건 ({Math.round((totalResponseCount / total) * 100)}%)
+            </AnswerCount>
+          </AnswerItem>
+        ))}
+      </AnswerList>
+      <QuestionMeta>응답이 없는 선택지는 표시되지 않아요.</QuestionMeta>
+    </>
+  );
+}
+
 interface SurveyResultProps {
   theme: DefaultTheme;
   surveyResult?: SurveyResultResponse;
@@ -85,17 +160,11 @@ export default function SurveyResultBox({ theme, surveyResult, isLoading = false
       <Summary>{surveyResult.results.length}개의 문항 결과가 있습니다.</Summary>
       <QuestionList>
         {surveyResult.results.map((result) => (
-          <QuestionItem key={result.answeredQuestionId}>
+          <QuestionItem key={result.questionBankId} theme={theme}>
             <QuestionTitle>
               Q{result.questionNo}. {result.questionTitle}
             </QuestionTitle>
-            {result.optionAnswers.length > 0 ? (
-              <QuestionMeta>
-                선택형 응답 {result.optionAnswers.reduce((sum, option) => sum + option.totalResponseCount, 0)}건
-              </QuestionMeta>
-            ) : (
-              <QuestionMeta>텍스트 응답 {result.textAnswers.length}건</QuestionMeta>
-            )}
+            <QuestionAnswers result={result} theme={theme} />
           </QuestionItem>
         ))}
       </QuestionList>

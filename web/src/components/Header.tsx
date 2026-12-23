@@ -4,14 +4,11 @@ import { useSelector, useDispatch } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import styled, { DefaultTheme } from 'styled-components';
 
-import axios from '../api/axios';
-import { requests } from '../api/request';
 import DarkModeIcon from '../assets/darkmode.webp';
 import LightModeIcon from '../assets/lightmode.webp';
 import { Icons } from '../assets/svg';
 import { RootState } from '../reducers/index';
-import { setLoggedIn, setSubPageOpen } from '../types/header';
-import { UserUpdateRequest } from '../types/request';
+import { setSubPageOpen } from '../types/header';
 import HeaderModal from './Modal/HeaderModal';
 
 const HeaderContainer = styled.header<{ isTransitionEnabled: boolean }>`
@@ -220,16 +217,14 @@ const CustomButton = styled.button`
 interface HeaderProps {
   theme: DefaultTheme;
   toggleTheme: () => void;
+  /** Shows the save button of the profile page. */
+  onSaveProfile?: () => void;
 }
 
-export default function Header({ theme, toggleTheme }: HeaderProps) {
+export default function Header({ theme, toggleTheme, onSaveProfile }: HeaderProps) {
   const navigate = useNavigate();
   const currentLocation = useLocation().pathname;
   const [isTransitionEnabled, setIsTransitionEnabled] = useState<boolean>(false);
-  const password = useSelector((state: RootState) => state.userInformation.password);
-  const phoneNumber = useSelector((state: RootState) => state.userInformation.phoneNumber);
-  const address = useSelector((state: RootState) => state.userInformation.address);
-  const profileImage = useSelector((state: RootState) => state.userInformation.profileImage);
   const isLoggedIn = useSelector((state: RootState) => state.header.isLoggedIn);
   const isSubPageOpen = useSelector((state: RootState) => state.header.isSubPageOpen);
   const dispatch = useDispatch();
@@ -237,21 +232,6 @@ export default function Header({ theme, toggleTheme }: HeaderProps) {
   const handleClick = () => {
     setIsTransitionEnabled(true);
     toggleTheme();
-  };
-
-  // FIXME: Update user information value [ password, phoneNumber, address, profileImage ]
-  const updateUserInformation = async () => {
-    const profileUpdateBody = { password, phoneNumber, address, profileImage };
-    try {
-      const res = await axios.patch<UserUpdateRequest>(requests.updateUserProfile, profileUpdateBody);
-      if (res.status === 401) {
-        dispatch(setLoggedIn(false));
-        navigate('../');
-      }
-    } catch {
-      dispatch(setLoggedIn(false));
-      navigate('../');
-    }
   };
 
   const LogoContainer = theme.alt === 'light' ? LogoLightContainer : LogoDarkContainer;
@@ -286,8 +266,8 @@ export default function Header({ theme, toggleTheme }: HeaderProps) {
             <CheckBoxLabel htmlFor="theme-toggle" theme={theme} />
           </CheckBoxWrapper>
 
-          {currentLocation === '/mypage' || currentLocation === '/mypage/' ? (
-            <CustomButton type="button" theme={theme} onClick={updateUserInformation}>
+          {onSaveProfile ? (
+            <CustomButton type="button" theme={theme} onClick={onSaveProfile}>
               개인정보 저장하기
             </CustomButton>
           ) : undefined}
@@ -313,3 +293,7 @@ export default function Header({ theme, toggleTheme }: HeaderProps) {
     </HeaderContainer>
   );
 }
+
+Header.defaultProps = {
+  onSaveProfile: undefined,
+};

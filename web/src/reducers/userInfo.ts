@@ -4,7 +4,6 @@ const initalState: UserInformationState = {
   authorId: 0,
   point: '0',
   email: '',
-  password: '',
   name: '',
   phoneNumber: '',
   address: '',
@@ -34,8 +33,6 @@ export const userInformationReducer = (
       return { ...state, point: action.payload.toString() };
     case 'CHANGE_EMAIL':
       return { ...state, email: action.payload.toString() };
-    case 'CHANGE_PASSWORD':
-      return { ...state, password: action.payload.toString() };
     case 'CHANGE_NAME':
       return { ...state, name: action.payload.toString() };
     case 'CHANGE_PHONE_NUMBER':

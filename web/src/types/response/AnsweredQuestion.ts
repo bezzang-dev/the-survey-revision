@@ -17,7 +17,7 @@ export interface AnsweredQuestion {
 }
 
 export interface AnsweredQuestionResult {
-  answeredQuestionId: string;
+  questionBankId: number;
   questionTitle: string;
   questionDescription: string;
   questionType: string;
