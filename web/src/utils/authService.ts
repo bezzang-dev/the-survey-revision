@@ -20,7 +20,6 @@ import {
   setSuccessAuth,
 } from '../types/surveyAuth';
 import { KAKAO_AUTH_URL, getKakaoUserData } from './auth/kakaoAuth';
-import { NAVER_AUTH_URL, getNaverUserData } from './auth/naverAuth';
 
 // 인증여부 초기화 - authlist api connect
 export const initializeAuthList = (
@@ -72,14 +71,6 @@ export const authConnect = (
     case '카카오':
       window.location.href = KAKAO_AUTH_URL;
       break;
-    case '네이버':
-      if (NAVER_AUTH_URL) {
-        window.location.href = NAVER_AUTH_URL;
-      } else {
-        dispatch(setSuccessAuth(false));
-        dispatch(setCompleteAuth(true));
-      }
-      break;
     case '구글':
       dispatch(setSuccessAuth(true));
       dispatch(setCompleteAuth(true));
@@ -115,9 +106,6 @@ export const getApiUserInformation = (
     case '카카오':
       getKakaoUserData(authCode, username, dispatch);
       break;
-    case '네이버':
-      getNaverUserData(authCode, username, dispatch);
-      break;
     case '구글':
       break;
     case '신분증':
@@ -152,10 +140,6 @@ export const authComplete = async (
       case '카카오':
         dispatch(setAuthKakao(!surveyAuthState.kakao));
         updateAuthListBody.isKakaoCertificated = !surveyAuthState.kakao;
-        break;
-      case '네이버':
-        dispatch(setAuthNaver(!surveyAuthState.naver));
-        updateAuthListBody.isNaverCertificated = !surveyAuthState.naver;
         break;
       case '구글':
         dispatch(setAuthGoogle(!surveyAuthState.google));

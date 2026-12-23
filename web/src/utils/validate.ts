@@ -35,16 +35,21 @@ export const validateEmail = (email: string): boolean => {
   return emailRegex.test(email);
 };
 
+export const PASSWORD_RULE =
+  '영문 대문자, 소문자, 숫자, 특수문자(~!@#$%^&*()_+=)를 모두 포함한 8~25자여야 해요. 공백은 쓸 수 없어요.';
+
 /**
- * Validate password format. It **should contain** numeric string with Capital letter
- * and special character included.
+ * Validate password format. It **should contain** a digit, a lowercase letter, an uppercase letter
+ * and a special character, without whitespace.
  * From minimum 8 to maximum 25 characters.
+ *
+ * This must stay the same as the pattern in `UserRegisterRequestDto` of the API server.
  *
  * @param {string} password Password text
  * @returns {boolean} Result of validation
  */
 export const validatePassword = (password: string): boolean => {
-  const passwordRegex = /^(?=.*[a-zA-Z])(?=.*[!@#$%^*+=-])(?=.*[0-9]).{8,25}$/;
+  const passwordRegex = /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])(?=.*[~!@#$%^&*()_+=])\S{8,25}$/;
   return passwordRegex.test(password);
 };
 

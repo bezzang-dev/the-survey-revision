@@ -76,14 +76,12 @@ public class SecurityConfig {
                         .invalidateHttpSession(true)
                         .logoutSuccessHandler(logoutSuccessHandler())
                 )
+                // Session creation and session id renewal happen in LoginAuthenticationFilter.
                 .sessionManagement(session -> session
-                        .sessionFixation(sessionFixation -> sessionFixation.changeSessionId())
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
-                        .sessionConcurrency(concurrency -> concurrency
-                                .maximumSessions(1)
-                                .maxSessionsPreventsLogin(true)
-                        )
                 )
+                // This is an API server: do not open a session just to remember a rejected request.
+                .requestCache(cache -> cache.disable())
                 .build();
     }
 

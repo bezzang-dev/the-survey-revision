@@ -124,8 +124,8 @@ export const requests = {
    * Submit answer of the survey of `surveyId`. This requires user to be signed in.
    *
    * @method `POST`
-   * @endpoint `/surveys/:surveyId`
+   * @endpoint `/surveys/submit`
    * @body {@link types.SurveySubmitRequest} - The survey information to submit.
    */
-  submitSurvey: '/surveys/submit/',
+  submitSurvey: '/surveys/submit',
 };
