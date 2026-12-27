@@ -29,13 +29,25 @@ export const dateFormatUpToDate = (date: string): string => {
 };
 
 /**
+ * Parse a date sent by the server. The server sends Korean time without an offset,
+ * which `new Date` would read in the time zone of the browser.
+ *
+ * @param {string | Date} date yyyy-mm-dd'T'hh:MM:ss. A string with an offset and a Date are parsed as they are.
+ * @returns {Date} Parsed date
+ */
+export const parseKstDate = (date: string | Date): Date => {
+  const hasNoOffset = typeof date === 'string' && /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(date);
+  return new Date(hasNoOffset ? `${date}+09:00` : date);
+};
+
+/**
  * Return how many days are left before the dDate from now
  *
- * @param {string | Date} dDate yyyy-mm-dd'T'hh:MM:ss
+ * @param {string | Date} dDate yyyy-mm-dd'T'hh:MM:ss in Korean time
  * @returns {number} date difference
  */
 export const getDDay = (dDate: string | Date): number => {
-  const dateDiff = new Date(dDate).getTime() - new Date().getTime();
+  const dateDiff = parseKstDate(dDate).getTime() - new Date().getTime();
 
   return Math.floor(dateDiff / (1000 * 60 * 60 * 24));
 };

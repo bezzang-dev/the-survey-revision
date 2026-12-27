@@ -374,13 +374,12 @@ export default function ProfilePage() {
                   style={{ width: `${((information || placeholder || '').length + 1) * 15}px` }}
                 />
                 {title === '포인트' ? (
-                  <PurchaseButton onClick={() => setShowPurchaseModal(true)} theme={theme}>
+                  <PurchaseButton type="button" onClick={() => setShowPurchaseModal(true)} theme={theme}>
                     기프티콘 구매
                   </PurchaseButton>
                 ) : undefined}
                 {!(title === '포인트' || title === '이메일' || title === '이름') ? (
                   <PencilImage
-                    type="submit"
                     theme={theme}
                     title={!isDisabled ? '수정하기' : '수정완료'}
                     onClick={() => handleEditTextClick(name as keyof ProfileDraft)}
