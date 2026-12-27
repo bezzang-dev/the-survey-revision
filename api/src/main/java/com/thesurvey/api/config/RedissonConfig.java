@@ -51,9 +51,10 @@ public class RedissonConfig {
     @Bean
     CacheManager cacheManager(RedissonClient redissonClient) {
         Map<String, CacheConfig> config = new HashMap<>();
+        // Nothing evicts the list when a survey reaches its end date, so it may show ended surveys for this long.
         config.put("surveyListCache", new CacheConfig(
-                TimeUnit.HOURS.toMillis(1),      // TTL 1 hour
-                TimeUnit.MINUTES.toMillis(30)    // Max idle time 30 minutes
+                TimeUnit.MINUTES.toMillis(1),    // TTL 1 minute
+                TimeUnit.SECONDS.toMillis(30)    // Max idle time 30 seconds
         ));
         config.put("surveyCache", new CacheConfig(
                 TimeUnit.MINUTES.toMillis(30),   // TTL 30 minutes

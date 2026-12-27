@@ -26,9 +26,9 @@ import com.thesurvey.api.util.PointUtil;
 import com.thesurvey.api.util.StringUtil;
 import com.thesurvey.api.util.UserUtil;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.Authentication;
@@ -76,8 +76,6 @@ public class SurveyService {
     private final SurveyTransactionService surveyTransactionService;
 
     private final UserUtil userUtil;
-
-    private final CacheManager cacheManager;
 
     private static final int PAGE_SIZE = 8;
 
@@ -215,7 +213,15 @@ public class SurveyService {
         surveyRepository.delete(survey);
     }
 
+    /**
+     * The caches are evicted after the commit, and only if it succeeds (see {@code @EnableCaching(order = 0)}).
+     * Every page of the list goes: surveys that ended since may have moved this one to another page.
+     */
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(value = "surveyCache", key = "#surveyUpdateRequestDto.surveyId"),
+            @CacheEvict(value = "surveyListCache", allEntries = true)
+    })
     public SurveyResponseDto updateSurvey(SurveyUpdateRequestDto surveyUpdateRequestDto) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         Long userId = userUtil.getUserIdFromAuthentication(authentication);
@@ -249,31 +255,21 @@ public class SurveyService {
             questionService.updateQuestion(surveyId, surveyUpdateRequestDto.getQuestions());
         }
 
-        // 수정된 설문이 속한 페이지만 무효화 (전체 무효화 방지)
-        long newerCount = surveyRepository.countActiveSurveysNewerThan(surveyId, now());
-        int pageNumber = (int) (newerCount / PAGE_SIZE) + 1;
-        org.springframework.cache.Cache surveyListCache = cacheManager.getCache("surveyListCache");
-        if (surveyListCache != null) {
-            surveyListCache.evict(pageNumber);
-        }
-        // 단건 캐시도 무효화
-        org.springframework.cache.Cache surveyCache = cacheManager.getCache("surveyCache");
-        if (surveyCache != null) {
-            surveyCache.evict(surveyId);
-        }
-
+        // Sets the modified date that the response contains.
+        surveyRepository.flush();
         return surveyMapper.toSurveyResponseDto(survey, userId);
     }
 
     public void validateUpdateSurvey(Survey survey, SurveyUpdateRequestDto surveyUpdateRequestDto) {
+        LocalDateTime now = now();
+
         // validate for attempts to modify ended survey.
-        if (survey.getEndedDate().isBefore(LocalDateTime.now(ZoneId.of("Asia/Seoul")))) {
+        if (survey.getEndedDate().isBefore(now)) {
             throw new BadRequestExceptionMapper(ErrorMessage.SURVEY_ALREADY_ENDED);
         }
 
         // validate for when to modify a survey that has already been started.
-        if (survey.getStartedDate()
-                .isBefore(LocalDateTime.now(ZoneId.of("Asia/Seoul")).minusSeconds(5))) {
+        if (survey.isStarted(now)) {
             throw new BadRequestExceptionMapper(ErrorMessage.SURVEY_ALREADY_STARTED);
         }
 
@@ -288,7 +284,7 @@ public class SurveyService {
         }
 
         // `startedDate` is only allowed to be within 5 seconds from now or later.
-        if (newStartedDate != null && newStartedDate.isBefore(now().minusSeconds(5))) {
+        if (newStartedDate != null && newStartedDate.isBefore(now.minusSeconds(5))) {
             throw new BadRequestExceptionMapper(ErrorMessage.STARTEDDATE_ISBEFORE_CURRENTDATE);
         }
 

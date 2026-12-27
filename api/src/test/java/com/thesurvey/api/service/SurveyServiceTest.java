@@ -190,7 +190,7 @@ public class SurveyServiceTest {
             .title("This is test survey.")
             .authorId(1L)
             .description("This is test description.")
-            .startedDate(LocalDateTime.now(ZoneId.of("Asia/Seoul")))
+            .startedDate(LocalDateTime.now(ZoneId.of("Asia/Seoul")).plusHours(1)) // not started yet
             .endedDate(LocalDateTime.now(
                 ZoneId.of("Asia/Seoul")).plusDays(100))
             .build();
