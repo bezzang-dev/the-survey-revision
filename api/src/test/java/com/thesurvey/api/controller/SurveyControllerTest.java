@@ -261,6 +261,9 @@ public class SurveyControllerTest extends BaseControllerTest {
     void testUpdateSurvey() throws Exception {
         // given
         Long surveyId = mockSurvey.getLong("surveyId");
+        // Only a survey that has not started can be updated.
+        surveyRepository.findBySurveyId(surveyId).orElseThrow()
+                .changeStartedDate(LocalDateTime.now(ZoneId.of("Asia/Seoul")).plusDays(1));
         Long userId = userRepository.findByName(authentication.getName()).orElseThrow().getUserId();
         Long authorId = mockSurvey.getLong("authorId");
 

@@ -33,7 +33,4 @@ public interface SurveyRepository extends JpaRepository<Survey, Long> {
     @Query("UPDATE Survey s SET s.endedDate = :now WHERE s.authorId = :authorId AND s.startedDate <= :now AND s.endedDate > :now")
     void endRunningSurveys(@Param("authorId") Long authorId, @Param("now") LocalDateTime now);
 
-    @Query("SELECT COUNT(s) FROM Survey s WHERE s.endedDate > :now AND s.createdDate > (SELECT s2.createdDate FROM Survey s2 WHERE s2.surveyId = :surveyId)")
-    long countActiveSurveysNewerThan(@Param("surveyId") Long surveyId, @Param("now") LocalDateTime now);
-
 }

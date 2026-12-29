@@ -110,6 +110,29 @@ class SurveyLifecycleTest extends PostgresTest {
     }
 
     @Test
+    void surveyCannotBeUpdatedFromTheMomentItStarts() throws Exception {
+        register("startedAuthor");
+        long surveyId = createSurveyStartingTomorrow("startedAuthor").get("surveyId").asLong();
+        jdbc.update("UPDATE survey SET started_date = ? WHERE survey_id = ?", now().minusSeconds(1), surveyId);
+
+        Response response = send("startedAuthor", HttpMethod.PATCH, "/surveys",
+            body("surveyId", surveyId, "title", "new title"));
+
+        assertThat(response.status).isEqualTo(400);
+        assertThat(response.body).isEqualTo("이미 시작된 설문조사입니다.");
+        assertThat(count("survey WHERE survey_id = ? AND title = 'title'", surveyId)).isEqualTo(1);
+    }
+
+    @Test
+    void newStartDateMayStillBeAFewSecondsAgo() throws Exception {
+        register("graceAuthor");
+        long surveyId = createSurveyStartingTomorrow("graceAuthor").get("surveyId").asLong();
+
+        assertThat(send("graceAuthor", HttpMethod.PATCH, "/surveys",
+            body("surveyId", surveyId, "startedDate", format(now().minusSeconds(1)))).status).isEqualTo(200);
+    }
+
+    @Test
     void anotherSurveyCannotBeCreatedWithinThirtySeconds() throws Exception {
         long authorId = register("fastAuthor");
         createSurvey("fastAuthor");

@@ -23,7 +23,7 @@ public class UserUpdateRequestDto {
     @Schema(example = "01012345678", description = "휴대폰 번호는 016~019로 시작해야 하며, '-'(hyphen)이 없는 숫자로 7자 이상 8이하여야 합니다.")
     private String phoneNumber;
 
-    @Size(max = 255)
+    @Size(max = 100)
     @Schema(example = "대한민국 서울", description = "주소는 100자 이하의 문자열이어야 합니다.")
     private String address;
 

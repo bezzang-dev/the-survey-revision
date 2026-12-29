@@ -157,7 +157,7 @@ export default function SurveyResultPage() {
     }
   };
 
-  const { data, isLoading, refetch } = useQuery<SurveyResultListResponse[]>(
+  const { data, isLoading, isError, refetch } = useQuery<SurveyResultListResponse[]>(
     ['SurveyResultList'],
     fetchSurveyResultList,
     {
@@ -172,7 +172,7 @@ export default function SurveyResultPage() {
     return <LoadingForm />;
   }
 
-  if (data === undefined) {
+  if (isError || data === undefined) {
     return (
       <ErrorPage
         labelText="설문 결과 목록을 불러오지 못했어요."

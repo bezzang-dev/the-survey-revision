@@ -104,7 +104,7 @@ public class UserController {
             @ApiResponse(responseCode = "404", description = "요청한 리소스 찾을 수 없음", content = @Content(schema = @Schema(hidden = true)))
     })
     @PatchMapping("/profile")
-    public ResponseEntity<UserResponseDto> updateUserProfile(Authentication authentication, @RequestBody UserUpdateRequestDto userUpdateRequestDto) {
+    public ResponseEntity<UserResponseDto> updateUserProfile(Authentication authentication, @Valid @RequestBody UserUpdateRequestDto userUpdateRequestDto) {
         log.info("Updating profile for user Email: {}", authentication.getName());
         UserResponseDto updatedUserResponseDto = userService.updateUserProfile(userUpdateRequestDto);
         log.info("Profile updated for user ID: {}", authentication.getName());

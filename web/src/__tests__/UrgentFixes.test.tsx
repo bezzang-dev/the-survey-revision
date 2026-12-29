@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
@@ -14,7 +14,8 @@ import { store } from '../reducers/store';
 import { lightTheme } from '../themes/lightTheme';
 import { setLoggedIn, setSubPageOpen } from '../types/header';
 import { SurveyAbstractResponse } from '../types/response/Survey';
-import { setPhoneNumber, setUserAddress } from '../types/user';
+import { setPhoneNumber, setUserAddress, setUserId } from '../types/user';
+import { getDDay, parseKstDate } from '../utils/dateFormat';
 import { clearUserInformation } from '../utils/UserUtils';
 
 type Reply = { status: number; data?: unknown } | 'offline';
@@ -54,10 +55,12 @@ const bodyOf = (key: string) => sent.filter((request) => request.key === key).ma
 
 const dispatch = (action: AnyAction) => act(() => (store.dispatch as (value: AnyAction) => void)(action));
 
-const renderApp = (path: string) =>
+const createQueryClient = () => new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+
+const renderApp = (path: string, queryClient = createQueryClient()) =>
   render(
     <Provider store={store}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })}>
+      <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[path]}>
           <App />
         </MemoryRouter>
@@ -69,6 +72,17 @@ const input = (container: HTMLElement, name: string) =>
   container.querySelector(`input[name="${name}"]`) as HTMLInputElement;
 
 const type = (element: Element, value: string) => fireEvent.change(element, { target: { value } });
+
+/** jsdom does not submit on Enter. Browsers click the first submit button of the form, so do the same here. */
+const pressEnter = (element: HTMLInputElement) => {
+  const form = element.form as HTMLFormElement;
+  const defaultButton = Array.from(form.elements).find((item) => (item as HTMLButtonElement).type === 'submit');
+  if (defaultButton) {
+    fireEvent.click(defaultButton);
+  } else {
+    fireEvent.submit(form);
+  }
+};
 
 const save = () => fireEvent.click(screen.getByRole('button', { name: '개인정보 저장하기' }));
 
@@ -185,6 +199,38 @@ describe('[Profile]', () => {
     expect(await screen.findByText('개인정보를 저장했어요.')).toBeInTheDocument();
     expect(bodyOf('patch /users/profile')).toEqual([{ phoneNumber: '01099998888' }]);
   });
+
+  it('does not open the gifticon modal when Enter is pressed in a field', () => {
+    const { container } = openProfileAfterReload();
+
+    fireEvent.click(screen.getAllByTitle('수정하기')[2]);
+    expect(input(container, 'address')).toBeEnabled();
+    type(input(container, 'address'), '부산');
+    pressEnter(input(container, 'address'));
+
+    expect(screen.queryByText('보유 포인트')).not.toBeInTheDocument();
+    expect(input(container, 'address')).toBeEnabled();
+    expect(input(container, 'address').value).toBe('부산');
+
+    fireEvent.click(screen.getByRole('button', { name: '기프티콘 구매' }));
+    expect(screen.getByText('보유 포인트')).toBeInTheDocument();
+  });
+
+  it('stores the user id sent by the server after login and after loading the profile', async () => {
+    replies['post /auth/login'] = { status: 200, data: PROFILE };
+    replies['get /users/profile'] = { status: 200, data: PROFILE };
+    const { container } = renderApp('/login');
+
+    type(input(container, 'email'), 'user@test.com');
+    type(input(container, 'password'), 'Password40@');
+    fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+    fireEvent.click(await screen.findByRole('button', { name: '사용자 메뉴 열기' }));
+    expect(store.getState().userInformation.authorId).toBe(1);
+
+    dispatch(setUserId(0));
+    fireEvent.click(screen.getByRole('button', { name: '마이페이지' }));
+    await waitFor(() => expect(store.getState().userInformation.authorId).toBe(1));
+  });
 });
 
 describe('[Session]', () => {
@@ -243,6 +289,25 @@ describe('[Survey result]', () => {
 
     expect(await screen.findByText(/설문 결과 목록을 불러오지 못했어요/)).toBeInTheDocument();
     expect(screen.queryByText(EMPTY_TEXT)).not.toBeInTheDocument();
+
+    replies['get /users/surveys'] = LIST;
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도하기' }));
+    expect(await screen.findByText('점심 설문')).toBeInTheDocument();
+  });
+
+  it.each<[string, Reply]>([
+    ['500', { status: 500 }],
+    ['offline', 'offline'],
+  ])('shows the error when a refetch fails after the list was loaded, and can retry: %s', async (_name, reply) => {
+    const queryClient = createQueryClient();
+    replies['get /users/surveys'] = LIST;
+    renderApp('/mypage/survey-result', queryClient);
+    expect(await screen.findByText('점심 설문')).toBeInTheDocument();
+
+    replies['get /users/surveys'] = reply;
+    await act(() => queryClient.refetchQueries(['SurveyResultList']));
+    expect(await screen.findByText(/설문 결과 목록을 불러오지 못했어요/)).toBeInTheDocument();
+    expect(screen.queryByText('점심 설문')).not.toBeInTheDocument();
 
     replies['get /users/surveys'] = LIST;
     fireEvent.click(screen.getByRole('button', { name: '다시 시도하기' }));
@@ -372,8 +437,32 @@ describe('[Survey participation]', () => {
   });
 });
 
+// 한국 시간대에서는 고치기 전에도 통과한다. 버그를 재현하려면 TZ=UTC로 실행한다.
+describe('[Server date]', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it.each<[string, string | Date, string]>([
+    ['no offset', '2030-01-01T09:00:00', '2030-01-01T00:00:00.000Z'],
+    ['Z', '2030-01-01T09:00:00Z', '2030-01-01T09:00:00.000Z'],
+    ['+09:00', '2030-01-01T09:00:00+09:00', '2030-01-01T00:00:00.000Z'],
+    ['-05:00', '2030-01-01T09:00:00-05:00', '2030-01-01T14:00:00.000Z'],
+    ['Date', new Date('2030-01-01T09:00:00Z'), '2030-01-01T09:00:00.000Z'],
+  ])('reads a date as Korean time only when it has no offset: %s', (_name, date, expected) => {
+    expect(parseKstDate(date).toISOString()).toBe(expected);
+  });
+
+  it('counts the days left in Korean time', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2030-01-01T00:00:00Z'));
+
+    expect(getDDay('2030-01-03T09:00:00')).toBe(2);
+    expect(getDDay('2030-01-03T08:59:59')).toBe(1);
+  });
+});
+
 describe('[Survey preview]', () => {
-  const START = new Date('2030-01-01T09:00:00');
+  /** 2030-01-01T09:00:00 in Korean time. */
+  const START = new Date('2030-01-01T00:00:00Z');
 
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -399,7 +488,7 @@ describe('[Survey preview]', () => {
   it('opens even if the timer skipped the exact start time, as in a background tab', () => {
     openPreview(START.getTime() - 10_000);
     expect(button()).toBeDisabled();
-    expect(button()).toHaveTextContent('10초 이후 참여가능');
+    expect(button()).toHaveTextContent(/^10초 이후 참여가능$/);
 
     act(() => {
       jest.setSystemTime(START.getTime() + 30_000);
@@ -414,6 +503,6 @@ describe('[Survey preview]', () => {
     openPreview(START.getTime() - 500);
 
     expect(button()).toBeDisabled();
-    expect(button()).toHaveTextContent('1초 이후 참여가능');
+    expect(button()).toHaveTextContent(/^1초 이후 참여가능$/);
   });
 });

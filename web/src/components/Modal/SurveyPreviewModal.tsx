@@ -5,7 +5,7 @@ import styled, { DefaultTheme } from 'styled-components';
 
 import { useOnClickOutside } from '../../hooks/useOnClickOutside';
 import { SurveyAbstractResponse } from '../../types/response/Survey';
-import { dateFormatUpToMinute, getDDay, getTimeRemaining } from '../../utils/dateFormat';
+import { dateFormatUpToMinute, getDDay, getTimeRemaining, parseKstDate } from '../../utils/dateFormat';
 import { DeleteImage } from '../Button/ImageButtons';
 import RectangleButton from '../Button/RectangleButton';
 import CertificationIconList from '../CertificationIconList';
@@ -122,7 +122,7 @@ export default function SurveyPreviewModal({ surveyItem, setPreviewModalOpen, th
   const remainDate = useMemo(() => getDDay(surveyItem.endedDate), [surveyItem.endedDate]);
   const navigate = useNavigate();
   const modalRef = useRef<HTMLDivElement>(null);
-  const startTime = new Date(surveyItem.startedDate).getTime();
+  const startTime = parseKstDate(surveyItem.startedDate).getTime();
   const [now, setNow] = useState<number>(Date.now);
   const isSurveyStart = now >= startTime;
 

@@ -329,6 +329,38 @@ public class UserControllerTest extends BaseControllerTest {
         assertThat(userUpdateRequestDto.getPhoneNumber()).isEqualTo(content.get("phoneNumber"));
     }
 
+    /**
+     * The entity also rejects these values, but without saying which field is wrong.
+     */
+    @Test
+    void testUpdateUserProfileRejectsInvalidFields() throws Exception {
+        assertProfileUpdateRejected("password", UserUpdateRequestDto.builder().password("123").build());
+        assertProfileUpdateRejected("phoneNumber", UserUpdateRequestDto.builder().phoneNumber("010-1234-5678").build());
+        assertProfileUpdateRejected("address", UserUpdateRequestDto.builder().address("a".repeat(101)).build());
+        assertProfileUpdateRejected("profileImage",
+            UserUpdateRequestDto.builder().profileImage("ftp://example.com/a.png").build());
+    }
+
+    @Test
+    void testUpdateUserProfileAcceptsLongestAddress() throws Exception {
+        mockMvc.perform(patch("/users/profile")
+                .with(authentication(authentication))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(
+                    UserUpdateRequestDto.builder().address("a".repeat(100)).build())))
+            .andExpect(status().isOk());
+    }
+
+    private void assertProfileUpdateRejected(String field, UserUpdateRequestDto request) throws Exception {
+        MvcResult result = mockMvc.perform(patch("/users/profile")
+                .with(authentication(authentication))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isBadRequest())
+            .andReturn();
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8)).startsWith(field + " : ");
+    }
+
     @Test
     void testDeleteUser() throws Exception {
         // given

@@ -35,7 +35,7 @@ type UserStatePayload = UserResponse & {
 };
 
 export const setUserInformation = (userdata: UserStatePayload, dispatch: Dispatch<AnyAction>) => {
-  dispatch(setUserId(userdata.authorId));
+  dispatch(setUserId(userdata.userId));
   dispatch(setUserPoint(userdata.point === undefined || userdata.point === null ? '0' : userdata.point.toString()));
   dispatch(setUserEmail(userdata.email));
   dispatch(setUserName(userdata.name));
