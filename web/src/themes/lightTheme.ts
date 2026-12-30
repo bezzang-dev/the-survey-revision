@@ -22,5 +22,7 @@ export const lightTheme: DefaultTheme = {
     background: '#F4F7FA',
     inputBackground: '#FFFFFF',
     placeHolder: '#808080',
+    divider: '#E3E7ED',
+    subtle: '#5F6470',
   },
 };

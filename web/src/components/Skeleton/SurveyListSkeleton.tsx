@@ -3,93 +3,37 @@ import React from 'react';
 import styled, { DefaultTheme } from 'styled-components';
 
 import { NumberUtils } from '../../utils/NumberUtils';
+import {
+  AuthCell,
+  AuthColumn,
+  Cell,
+  EndDateCell,
+  EndDateColumn,
+  HeadCell,
+  HeadEndDateCell,
+  ListTable,
+  Row,
+  TitleColumn,
+} from '../SurveyList/layout';
 import { skeletonKeyframes } from './Animation';
 
-const ListTable = styled.table`
-  display: flex;
-  flex-direction: column;
-  padding: 3vh 5vw 1vh 5vw;
-  background-color: ${(props) => props.theme.colors.container};
-`;
-
-const ListHead = styled.thead``;
-
-const ListBody = styled.tbody``;
-
-const ListRow = styled.tr`
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-`;
-
-const Item = styled.td`
+const Bar = styled.span<{ $width: string }>`
   display: inline-block;
-  height: 22px;
-  margin: 2px;
-  padding: 18px;
-  padding-bottom: 19px;
-  font-size: 17px;
-  font-weight: bold;
-  border-radius: 5px;
-  background-color: ${(props) => props.theme.colors.background};
-
+  width: ${(props) => props.$width};
+  max-width: 100%;
+  height: 16px;
+  vertical-align: middle;
+  border-radius: 4px;
+  background-color: ${(props) => props.theme.colors.divider};
   background-image: linear-gradient(
     90deg,
+    ${(props) => props.theme.colors.divider},
     ${(props) => props.theme.colors.background},
-    #a0a0a0,
-    ${(props) => props.theme.colors.background}
+    ${(props) => props.theme.colors.divider}
   );
   background-repeat: no-repeat;
   background-size: 1000px 100%;
   animation: ${skeletonKeyframes} 1300ms ease-out infinite;
-`;
-
-const HeadItem = styled.th`
-  margin: 2px;
-  padding: 18px;
-  font-size: 17px;
-  font-weight: bold;
-  text-align: center;
-  color: ${(props) => props.theme.colors.default};
-`;
-
-const Title = styled(Item)`
-  min-width: 15vh;
-  flex: 1;
-`;
-
-const AuthList = styled(Item)`
-  min-width: 100px;
-  width: 20vw;
-`;
-
-const EndDate = styled(Item)`
-  min-width: 150px;
-  width: 13vw;
-  text-align: center;
-
-  @media screen and (max-width: 900px) {
-    display: none;
-  }
-`;
-
-const HeadTitle = styled(HeadItem)`
-  min-width: 15vh;
-  flex: 1;
-`;
-
-const HeadAuthList = styled(HeadItem)`
-  min-width: 100px;
-  width: 20vw;
-`;
-
-const HeadEndDate = styled(HeadItem)`
-  min-width: 150px;
-  width: 13vw;
-
-  @media screen and (max-width: 900px) {
-    display: none;
-  }
 `;
 
 interface SkeletonProps {
@@ -99,23 +43,34 @@ interface SkeletonProps {
 
 export default function SurveyListSkeleton({ numOfSurveyRow, theme }: SkeletonProps) {
   return (
-    <ListTable theme={theme}>
-      <ListHead>
-        <ListRow>
-          <HeadTitle theme={theme}>설문 제목</HeadTitle>
-          <HeadAuthList theme={theme}>필수인증</HeadAuthList>
-          <HeadEndDate theme={theme}>설문 종료일</HeadEndDate>
-        </ListRow>
-      </ListHead>
-      <ListBody>
+    <ListTable theme={theme} aria-busy="true">
+      <colgroup>
+        <TitleColumn />
+        <AuthColumn />
+        <EndDateColumn />
+      </colgroup>
+      <thead>
+        <tr>
+          <HeadCell theme={theme}>설문 제목</HeadCell>
+          <HeadCell theme={theme}>필수인증</HeadCell>
+          <HeadEndDateCell theme={theme}>설문 종료일</HeadEndDateCell>
+        </tr>
+      </thead>
+      <tbody>
         {NumberUtils.range(numOfSurveyRow).map((index: number) => (
-          <ListRow key={index} theme={theme}>
-            <Title theme={theme} />
-            <AuthList theme={theme} />
-            <EndDate theme={theme} />
-          </ListRow>
+          <Row key={index}>
+            <Cell theme={theme}>
+              <Bar theme={theme} $width="60%" />
+            </Cell>
+            <AuthCell theme={theme}>
+              <Bar theme={theme} $width="64px" />
+            </AuthCell>
+            <EndDateCell theme={theme}>
+              <Bar theme={theme} $width="88px" />
+            </EndDateCell>
+          </Row>
         ))}
-      </ListBody>
+      </tbody>
     </ListTable>
   );
 }

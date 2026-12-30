@@ -22,5 +22,7 @@ export const darkTheme: DefaultTheme = {
     background: '#2c2d2c',
     inputBackground: '#f0f0f0',
     placeHolder: '#F4F7FA',
+    divider: '#4A4B50',
+    subtle: '#B5B9C2',
   },
 };

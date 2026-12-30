@@ -24,6 +24,10 @@ declare module 'styled-components' {
       background: string;
       inputBackground: string;
       placeHolder: string;
+      /** Lines between areas, such as row borders and chip borders. */
+      divider: string;
+      /** Secondary text, such as column heads, dates and section titles. */
+      subtle: string;
     };
   }
 }
