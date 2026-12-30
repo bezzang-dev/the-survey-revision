@@ -53,6 +53,22 @@ export const getDDay = (dDate: string | Date): number => {
 };
 
 /**
+ * Describe how many days are left, as returned by `getDDay`.
+ *
+ * @param {number} remainDate days left. Negative once the end has passed.
+ * @returns {string} '마감됨', '오늘 마감' or 'D-n'
+ */
+export const formatDDay = (remainDate: number): string => {
+  if (remainDate < 0) {
+    return '마감됨';
+  }
+  if (remainDate === 0) {
+    return '오늘 마감';
+  }
+  return `D-${remainDate}`;
+};
+
+/**
  * Split remaining time into units. A part of a second counts as a full second,
  * so the result is not all zero while there is time left.
  *

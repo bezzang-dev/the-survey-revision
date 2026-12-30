@@ -6,110 +6,110 @@ import { Icons } from '../assets/svg';
 import { AuthLabel } from '../types/labels';
 import { CertificationType } from '../types/request';
 
-const Kakao = styled(Icons.KAKAO).attrs({
-  width: 27,
-  height: 27,
-})`
+const Kakao = styled(Icons.KAKAO)`
+  flex-shrink: 0;
   filter: invert(${(props) => props.theme.iconInvert});
-  margin-right: 5px;
 `;
 
-const Google = styled(Icons.GOOGLE).attrs({
-  width: 27,
-  height: 27,
-})`
+const Google = styled(Icons.GOOGLE)`
+  flex-shrink: 0;
   filter: invert(${(props) => props.theme.iconInvert});
-  margin-right: 5px;
 `;
 
-const Webmail = styled(Icons.WEBMAIL).attrs({
-  width: 27,
-  height: 27,
-})`
+const Webmail = styled(Icons.WEBMAIL)`
+  flex-shrink: 0;
   filter: invert(${(props) => props.theme.iconInvert});
-  margin-right: 5px;
 `;
 
-const Naver = styled(Icons.NAVER).attrs({
-  width: 27,
-  height: 27,
-})`
+const Naver = styled(Icons.NAVER)`
+  flex-shrink: 0;
   filter: invert(${(props) => props.theme.iconInvert});
-  margin-right: 5px;
 `;
 
-const IdentityCard = styled(Icons.ID).attrs({
-  width: 27,
-  height: 27,
-})`
+const IdentityCard = styled(Icons.ID)`
+  flex-shrink: 0;
   filter: invert(${(props) => props.theme.iconInvert});
-  margin-right: 5px;
 `;
 
-const DriverLicense = styled(Icons.DRIVER_LICENSE).attrs({
-  width: 27,
-  height: 27,
-})`
+const DriverLicense = styled(Icons.DRIVER_LICENSE)`
+  flex-shrink: 0;
   filter: invert(${(props) => props.theme.iconInvert});
-  margin-right: 5px;
 `;
 
-const AuthNone = styled(Icons.FREE).attrs({
-  width: 27,
-  height: 27,
-})`
+const AuthNone = styled(Icons.FREE)`
+  flex-shrink: 0;
   filter: invert(${(props) => props.theme.iconInvert});
-  margin-right: 5px;
 `;
 
-const Label = styled.label``;
+// 연결된 입력이 없는 글자라서 label이 아니라 span으로 둔다. 설문 만들기 화면에서는 label 안에 들어간다.
+const Label = styled.span``;
+
+const toNumber = (label: CertificationType | string): number =>
+  typeof label === 'string' ? CertificationType[label as keyof typeof CertificationType] : label;
+
+const getLabelText = (label: number): AuthLabel => {
+  switch (label) {
+    case CertificationType.KAKAO:
+      return AuthLabel.KAKAO;
+    case CertificationType.NAVER:
+      return AuthLabel.NAVER;
+    case CertificationType.GOOGLE:
+      return AuthLabel.GOOGLE;
+    case CertificationType.WEBMAIL:
+      return AuthLabel.WEBMAIL;
+    case CertificationType.DRIVER_LICENSE:
+      return AuthLabel.DRIVER_LICENSE;
+    case CertificationType.IDENTITY_CARD:
+      return AuthLabel.IDENTITY_CARD;
+    default:
+      return AuthLabel.NONE;
+  }
+};
+
+const ICONS: Record<number, { Icon: typeof Kakao; tooltipId: string }> = {
+  [CertificationType.NONE]: { Icon: AuthNone, tooltipId: 'none' },
+  [CertificationType.KAKAO]: { Icon: Kakao, tooltipId: 'kakao' },
+  [CertificationType.NAVER]: { Icon: Naver, tooltipId: 'naver' },
+  [CertificationType.GOOGLE]: { Icon: Google, tooltipId: 'google' },
+  [CertificationType.WEBMAIL]: { Icon: Webmail, tooltipId: 'webmail' },
+  [CertificationType.DRIVER_LICENSE]: { Icon: DriverLicense, tooltipId: 'driver-license' },
+  [CertificationType.IDENTITY_CARD]: { Icon: IdentityCard, tooltipId: 'identification-card' },
+};
 
 interface CertificationProps {
   label: CertificationType;
   iconOption: boolean;
   theme: DefaultTheme;
+  /** Width and height of the icon in px. */
+  size?: number;
+  /** Hides the icon from screen readers when the name is shown next to it. */
+  decorative?: boolean;
 }
 
-export default function Certification({ label, iconOption, theme }: CertificationProps) {
-  let tmpLabel: number | string;
-  if (typeof label === 'string') {
-    tmpLabel = CertificationType[label];
-  } else {
-    tmpLabel = label;
+export default function Certification({ label, iconOption, theme, size = 27, decorative = false }: CertificationProps) {
+  const value = toNumber(label);
+  const labelText = getLabelText(value);
+
+  if (!iconOption) {
+    return <Label>{labelText}</Label>;
   }
 
-  if (iconOption) {
-    switch (tmpLabel) {
-      case CertificationType.KAKAO:
-        return <Kakao theme={theme} key={label} data-tooltip-id="kakao" />;
-      case CertificationType.NAVER:
-        return <Naver theme={theme} key={label} data-tooltip-id="naver" />;
-      case CertificationType.GOOGLE:
-        return <Google theme={theme} key={label} data-tooltip-id="google" />;
-      case CertificationType.WEBMAIL:
-        return <Webmail theme={theme} key={label} data-tooltip-id="webmail" />;
-      case CertificationType.DRIVER_LICENSE:
-        return <DriverLicense theme={theme} key={label} data-tooltip-id="driver-license" />;
-      case CertificationType.IDENTITY_CARD:
-        return <IdentityCard theme={theme} key={label} data-tooltip-id="identification-card" />;
-      default:
-        return <AuthNone theme={theme} key={label} data-tooltip-id="none" />;
-    }
-  }
-  switch (tmpLabel) {
-    case CertificationType.KAKAO:
-      return <Label key={label}>{AuthLabel.KAKAO}</Label>;
-    case CertificationType.NAVER:
-      return <Label key={label}>{AuthLabel.NAVER}</Label>;
-    case CertificationType.GOOGLE:
-      return <Label key={label}>{AuthLabel.GOOGLE}</Label>;
-    case CertificationType.WEBMAIL:
-      return <Label key={label}>{AuthLabel.WEBMAIL}</Label>;
-    case CertificationType.DRIVER_LICENSE:
-      return <Label key={label}>{AuthLabel.DRIVER_LICENSE}</Label>;
-    case CertificationType.IDENTITY_CARD:
-      return <Label key={label}>{AuthLabel.IDENTITY_CARD}</Label>;
-    default:
-      return <Label key={label}>{AuthLabel.NONE}</Label>;
-  }
+  const { Icon, tooltipId } = ICONS[value] ?? ICONS[CertificationType.NONE];
+
+  return (
+    <Icon
+      theme={theme}
+      width={size}
+      height={size}
+      role={decorative ? undefined : 'img'}
+      aria-label={decorative ? undefined : labelText}
+      aria-hidden={decorative || undefined}
+      data-tooltip-id={tooltipId}
+    />
+  );
 }
+
+Certification.defaultProps = {
+  size: 27,
+  decorative: false,
+};

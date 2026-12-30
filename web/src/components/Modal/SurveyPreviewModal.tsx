@@ -1,115 +1,177 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { useNavigate } from 'react-router-dom';
 import styled, { DefaultTheme } from 'styled-components';
 
 import { useOnClickOutside } from '../../hooks/useOnClickOutside';
 import { SurveyAbstractResponse } from '../../types/response/Survey';
-import { dateFormatUpToMinute, getDDay, getTimeRemaining, parseKstDate } from '../../utils/dateFormat';
+import {
+  dateFormatUpToMinute,
+  formatDDay,
+  getDDay,
+  getTimeRemaining,
+  parseKstDate,
+} from '../../utils/dateFormat';
 import { DeleteImage } from '../Button/ImageButtons';
-import RectangleButton from '../Button/RectangleButton';
 import CertificationIconList from '../CertificationIconList';
 
-const Container = styled.div`
-  width: 100vw;
-  height: 100vh;
+const MOBILE_BREAKPOINT = '640px';
+
+const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const Overlay = styled.div`
   position: fixed;
+  inset: 0;
   z-index: 100;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  background-color: rgba(0, 0, 0, 0.8);
+  padding: 24px 16px;
+  box-sizing: border-box;
+  background-color: rgba(0, 0, 0, 0.6);
   display: flex;
   justify-content: center;
   align-items: center;
 `;
 
-const ModalContainer = styled.div`
-  padding: 3vh 3vw 5vh 3vw;
-  width: 80vw;
-  height: 60vh;
-  border-radius: ${(props) => props.theme.borderRadius};
-  background-color: ${(props) => props.theme.colors.container};
+const Dialog = styled.div`
+  box-sizing: border-box;
+  width: min(640px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 24px;
   display: flex;
   flex-direction: column;
-  justify-content: space-around;
-  overflow: auto;
+  gap: 20px;
+  border-radius: ${(props) => props.theme.borderRadius};
+  background-color: ${(props) => props.theme.colors.container};
+  border: 1px solid ${(props) => props.theme.colors.divider};
 
-  @media screen and (max-width: 960px) {
-    padding: 3vh 3vw 5vh 3vw;
-    width: 80vw;
-    height: 60vh;
+  @media screen and (max-width: ${MOBILE_BREAKPOINT}) {
+    padding: 16px;
+    gap: 16px;
   }
 `;
 
-const TitleContainer = styled.div`
-  padding: 1vh 1vw 1vh 1vw;
+const HeaderRow = styled.div`
   display: flex;
-  flex-direction: row;
-  justify-content: flex-start;
-  align-items: baseline;
+  align-items: flex-start;
+  gap: 12px;
+`;
+
+const TitleGroup = styled.div`
+  flex: 1;
+  min-width: 0;
+`;
+
+const Title = styled.h2`
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  color: ${(props) => props.theme.colors.default};
+
+  @media screen and (max-width: ${MOBILE_BREAKPOINT}) {
+    font-size: 20px;
+  }
+`;
+
+const Meta = styled.div`
+  margin-top: 8px;
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: ${(props) => props.theme.colors.subtle};
 `;
 
-const BodyContainer = styled.div`
-  margin-top: 15px;
-  padding: 1vh 1vw 1vh 1vw;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  background-color: ${(props) => props.theme.colors.background};
-  border-radius: ${(props) => props.theme.borderRadius};
-  border: ${(props) => props.theme.border};
+const Badge = styled.span<{ $emphasis: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 999px;
+  color: ${(props) => (props.$emphasis ? props.theme.colors.primary : props.theme.colors.subtle)};
+  border: 1px solid ${(props) => (props.$emphasis ? props.theme.colors.primary : props.theme.colors.divider)};
 `;
 
-const ButtonContainer = styled.div`
-  display: flex;
-  flex-direction: row;
+const CloseButton = styled.button`
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition: 200ms background-color ease;
+
+  &:hover {
+    background-color: ${(props) => props.theme.colors.button};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${(props) => props.theme.colors.primary};
+    outline-offset: 2px;
+  }
+
+  /* 버튼이 배경을 맡으므로 아이콘 자체의 hover 배경은 끈다. */
+  & > svg:hover {
+    background-color: transparent;
+  }
 `;
 
-const EndButtonContainer = styled.div`
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-end;
+const Section = styled.section`
+  padding-top: 16px;
+  border-top: 1px solid ${(props) => props.theme.colors.divider};
 `;
 
-const CertificationContainer = styled.div`
-  padding: 1.2vh 1.5vw 1.2vh 1.5vw;
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-start;
-`;
-
-const Label = styled.label`
-  display: inline-block;
-  color: ${(props) => props.theme.colors.default};
-`;
-
-const Title = styled(Label)`
-  font-size: 35px;
+const SectionTitle = styled.h3`
+  margin: 0 0 8px;
+  font-size: 14px;
   font-weight: 600;
+  color: ${(props) => props.theme.colors.subtle};
 `;
 
-const EndDate = styled(Label)`
-  font-size: 17px;
-  font-weight: 600;
-  margin-left: 5px;
-  color: ${(props) => props.theme.colors.text};
+const Description = styled.p<{ $empty: boolean }>`
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: ${(props) => (props.$empty ? props.theme.colors.subtle : props.theme.colors.default)};
 `;
 
-const Subtitle = styled(Label)`
-  font-size: 20px;
-  font-weight: 600;
-  padding: 1.2vh 1.5vw 1.2vh 1.5vw;
-  text-decoration: underline;
-  text-decoration-color: currentColor;
-  text-underline-offset: 5px;
-`;
+const JoinButton = styled.button`
+  width: 100%;
+  height: 48px;
+  padding: 0 20px;
+  font-size: 16px;
+  font-weight: 700;
+  border: none;
+  border-radius: ${(props) => props.theme.borderRadius};
+  color: white;
+  background-color: ${(props) => props.theme.colors.primary};
+  cursor: pointer;
+  transition: 200ms background-color ease;
 
-const Description = styled.span`
-  color: ${(props) => props.theme.colors.default};
-  padding: 1.2vh 1.5vw 1.2vh 1.5vw;
+  &:hover,
+  &:disabled {
+    background-color: ${(props) => props.theme.colors.prhover};
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${(props) => props.theme.colors.default};
+    outline-offset: 2px;
+  }
 `;
 
 interface ModalProps {
@@ -121,17 +183,60 @@ interface ModalProps {
 export default function SurveyPreviewModal({ surveyItem, setPreviewModalOpen, theme }: ModalProps) {
   const remainDate = useMemo(() => getDDay(surveyItem.endedDate), [surveyItem.endedDate]);
   const navigate = useNavigate();
+  const titleId = useId();
   const modalRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const startTime = parseKstDate(surveyItem.startedDate).getTime();
   const [now, setNow] = useState<number>(Date.now);
   const isSurveyStart = now >= startTime;
 
+  const close = () => setPreviewModalOpen(false);
+
   useOnClickOutside({
     ref: modalRef,
-    handler: () => {
-      setPreviewModalOpen(false);
-    },
+    handler: close,
   });
+
+  // 열리면 닫기 버튼으로 포커스를 옮기고, 닫히면 모달을 연 요소로 돌려준다.
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
+    return () => {
+      if (previousFocus && document.contains(previousFocus)) {
+        previousFocus.focus();
+      }
+    };
+  }, []);
+
+  // Esc로 닫고, Tab은 모달 안에서만 돈다.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setPreviewModalOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab' || !modalRef.current) {
+        return;
+      }
+      const focusable = Array.from(modalRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (focusable.length === 0) {
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !modalRef.current.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !modalRef.current.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [setPreviewModalOpen]);
 
   // TODO: 본인이 만든 설문이면 수정 페이지로 이동 시켜주기
   useEffect(() => {
@@ -153,49 +258,67 @@ export default function SurveyPreviewModal({ surveyItem, setPreviewModalOpen, th
     }이후 참여가능`;
   };
 
+  const hasDescription = (surveyItem.description ?? '').trim().length > 0;
+
   return (
-    <Container>
-      <ModalContainer ref={modalRef} theme={theme}>
-        <EndButtonContainer>
-          <DeleteImage
+    <Overlay>
+      <Dialog ref={modalRef} theme={theme} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <HeaderRow>
+          <TitleGroup>
+            <Title id={titleId} theme={theme}>
+              {surveyItem.title}
+            </Title>
+            <Meta theme={theme}>
+              <span>마감 {dateFormatUpToMinute(`${surveyItem.endedDate}`)}</span>
+              <Badge theme={theme} $emphasis={remainDate === 0}>
+                {formatDDay(remainDate)}
+              </Badge>
+              {!isSurveyStart && (
+                <Badge theme={theme} $emphasis={false}>
+                  시작 전
+                </Badge>
+              )}
+            </Meta>
+          </TitleGroup>
+          <CloseButton
+            ref={closeButtonRef}
+            type="button"
+            aria-label="닫기"
             data-testid="closeModal"
-            name="closeModal"
-            onClick={() => setPreviewModalOpen(false)}
+            theme={theme}
+            onClick={close}
+          >
+            <DeleteImage aria-hidden theme={theme} />
+          </CloseButton>
+        </HeaderRow>
+
+        <Section theme={theme}>
+          <SectionTitle theme={theme}>설명</SectionTitle>
+          <Description theme={theme} $empty={!hasDescription}>
+            {hasDescription ? surveyItem.description : '설명이 없습니다.'}
+          </Description>
+        </Section>
+
+        <Section theme={theme}>
+          <SectionTitle theme={theme}>필수 인증</SectionTitle>
+          <CertificationIconList
+            certificationList={surveyItem.certificationTypes}
+            iconSize={20}
+            showLabel
+            renderTooltips={false}
             theme={theme}
           />
-        </EndButtonContainer>
-        <TitleContainer theme={theme}>
-          <Title theme={theme}>{surveyItem.title}</Title>
-          <EndDate theme={theme}>
-            ~ {dateFormatUpToMinute(`${surveyItem.endedDate}`)} (D-{remainDate})
-          </EndDate>
-        </TitleContainer>
-        <BodyContainer theme={theme}>
-          <Subtitle theme={theme}>설문조사 상세내용</Subtitle>
-          <Description theme={theme}>{surveyItem.description}</Description>
-          <Subtitle theme={theme}>필수인증 목록</Subtitle>
-          <CertificationContainer>
-            <CertificationIconList
-              width="100%"
-              minWidth="100px"
-              certificationList={surveyItem.certificationTypes}
-              theme={theme}
-            />
-          </CertificationContainer>
-        </BodyContainer>
-        <ButtonContainer>
-          <RectangleButton
-            textColor="white"
-            backgroundColor={theme.colors.primary}
-            hoverColor={theme.colors.prhover}
-            text={getButtonText()}
-            theme={theme}
-            handleClick={() => navigate(`/survey/${surveyItem.surveyId}`)}
-            width="50%"
-            disabled={!isSurveyStart}
-          />
-        </ButtonContainer>
-      </ModalContainer>
-    </Container>
+        </Section>
+
+        <JoinButton
+          type="button"
+          theme={theme}
+          disabled={!isSurveyStart}
+          onClick={() => navigate(`/survey/${surveyItem.surveyId}`)}
+        >
+          {getButtonText()}
+        </JoinButton>
+      </Dialog>
+    </Overlay>
   );
 }

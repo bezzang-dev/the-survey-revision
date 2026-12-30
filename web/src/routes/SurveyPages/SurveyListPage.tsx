@@ -5,11 +5,13 @@ import { AxiosError } from 'axios';
 import styled from 'styled-components';
 
 import { fetchSurveyList } from '../../api/fetchFunctions';
+import { CertificationTooltips } from '../../components/CertificationIconList';
 import ErrorPage from '../../components/ErrorPage';
 import Header from '../../components/Header';
 import { SurveyPreviewModal } from '../../components/Modal';
 import Pagination from '../../components/Pagination';
 import SurveyListSkeleton from '../../components/Skeleton/SurveyListSkeleton';
+import { ListLayout } from '../../components/SurveyList/layout';
 import SurveyListTable from '../../components/SurveyListTable';
 import { useTheme } from '../../hooks/useTheme';
 import { SurveyPageResponse } from '../../types/response/Survey';
@@ -21,7 +23,9 @@ const Container = styled.div`
   background-color: ${(props) => props.theme.colors.container};
 `;
 
-const ListContainer = styled.div``;
+const PaginationWrapper = styled.div`
+  margin-top: 8px;
+`;
 
 export default function SurveyListPage() {
   const [theme, toggleTheme] = useTheme();
@@ -65,7 +69,9 @@ export default function SurveyListPage() {
     return (
       <Container theme={theme}>
         <Header theme={theme} toggleTheme={toggleTheme} />
-        <SurveyListSkeleton numOfSurveyRow={8} theme={theme} />
+        <ListLayout>
+          <SurveyListSkeleton numOfSurveyRow={8} theme={theme} />
+        </ListLayout>
       </Container>
     );
   }
@@ -85,28 +91,32 @@ export default function SurveyListPage() {
   return (
     <Container theme={theme}>
       <Header theme={theme} toggleTheme={toggleTheme} />
-      <ListContainer>
+      <ListLayout>
         <SurveyListTable
           theme={theme}
           surveys={data.surveys}
           setSelectedSurveyIndex={setSelectedSurveyIndex}
           setPreviewModalOpen={setPreviewModalOpen}
         />
-        {previewModalOpen && (
-          <SurveyPreviewModal
-            surveyItem={data.surveys[selectedSurveyIndex]}
-            setPreviewModalOpen={setPreviewModalOpen}
+        <PaginationWrapper>
+          <Pagination
+            currentPage={page}
+            numOfTotalPage={data.totalPages}
+            numOfPageToShow={5}
+            setPage={setPage}
             theme={theme}
           />
-        )}
-        <Pagination
-          currentPage={page}
-          numOfTotalPage={data.totalPages}
-          numOfPageToShow={5}
-          setPage={setPage}
+        </PaginationWrapper>
+      </ListLayout>
+      {previewModalOpen && (
+        <SurveyPreviewModal
+          surveyItem={data.surveys[selectedSurveyIndex]}
+          setPreviewModalOpen={setPreviewModalOpen}
           theme={theme}
         />
-      </ListContainer>
+      )}
+      {/* 행마다 그리지 않고 페이지에서 한 번만 그린다. */}
+      <CertificationTooltips />
     </Container>
   );
 }
